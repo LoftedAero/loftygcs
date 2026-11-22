@@ -312,20 +312,11 @@ export function CompactLink() {
     >
       {(close) => (
         <>
-          {/* The desktop bar's link card, whose legend gives the message rate. */}
+          {/* The desktop bar's link card, which carries the rate, round trip and
+              last heartbeat; the receiver's signal is the one reading it lacks. */}
           <LinkCard />
           <Rows
-            rows={[
-              ['Receiver signal', rcRssi >= 0 ? `${Math.round((rcRssi / 254) * 100)}%` : '—'],
-              ['Round trip', stats?.rttMs != null ? `${Math.round(stats.rttMs)} ms` : '—'],
-              [
-                'Last heartbeat',
-                stats && stats.heartbeatAgeMs >= 0
-                  ? `${(stats.heartbeatAgeMs / 1000).toFixed(1)} s ago`
-                  : '—',
-              ],
-              ['Bad frames', stats ? String(stats.badFrames) : '—'],
-            ]}
+            rows={[['Receiver signal', rcRssi >= 0 ? `${Math.round((rcRssi / 254) * 100)}%` : '—']]}
           />
           <div className="bar-pop__actions">
             <LaButton

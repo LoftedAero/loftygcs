@@ -20,6 +20,7 @@ import type {
   FieldValue,
   MissionItem,
   ParamDownloadResult,
+  RadioStatus,
   TelemetryDelta,
 } from './types'
 
@@ -37,6 +38,8 @@ const TELEMETRY_FLUSH_MS = 50
 // sent, and a status list or plot does not need 20 Hz.
 const FIELDS_FLUSH_MS = 100
 const LINKSTATS_INTERVAL_MS = 1000
+/** A RADIO_STATUS older than this is left out of the link report. */
+const RADIO_STALE_MS = 5000
 // 4 Hz for every stream: plenty for readouts, gentle on telemetry radios.
 const STREAM_RATE_HZ = 4
 
@@ -118,6 +121,8 @@ export class ProtocolEngine {
   private seqGaps = new SeqGapCounter()
   /** Frames lost since the last link report. */
   private lost = 0
+  /** The newest RADIO_STATUS and when it came. */
+  private radio: { status: RadioStatus; at: number } | null = null
   // Always counted (cheap next to the decode), but only snapshotted while the
   // inspector is open.
   private inspectRows = new Map<
@@ -202,6 +207,7 @@ export class ProtocolEngine {
     this.linkGen++
     this.rtt.reset()
     this.seqGaps.reset()
+    this.radio = null
     this.timesyncSent.clear()
     this.setInspecting(false)
     this.inspectRows.clear()
@@ -293,6 +299,23 @@ export class ProtocolEngine {
     if (msg.sysid === GCS_SYSID) return
 
     switch (msg.msgName) {
+      case 'RADIO_STATUS': {
+        const f = msg.fields
+        const n = (k: string) => Number(f[k] ?? 0)
+        this.radio = {
+          status: {
+            rssi: n('rssi'),
+            remrssi: n('remrssi'),
+            noise: n('noise'),
+            remnoise: n('remnoise'),
+            txbuf: n('txbuf'),
+            rxerrors: n('rxerrors'),
+            fixed: n('fixed'),
+          },
+          at: Date.now(),
+        }
+        return
+      }
       case 'HEARTBEAT': {
         // Components other than the autopilot (gimbals, companion computers)
         // also heartbeat; the vehicle is compid 1.
@@ -759,6 +782,9 @@ export class ProtocolEngine {
           badFrames: s.badFrames - this.lastStats.badFrames,
           heartbeatAgeMs: this.lastHeartbeatAt < 0 ? -1 : Date.now() - this.lastHeartbeatAt,
           rttMs: this.rtt.rttMs,
+          // A radio that stops reporting is not still reporting its last numbers.
+          radio:
+            this.radio && Date.now() - this.radio.at < RADIO_STALE_MS ? this.radio.status : null,
         },
       },
     })

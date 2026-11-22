@@ -370,10 +370,14 @@ link lost, connected but unidentified, Not ready, Ready, Armed and Failsafe.
 - [ ] The firmware and version readout matches the Firmware tab after a flash
 - [ ] At narrow widths the firmware readout drops at 1700px, the other
       readings at 1500px, and the status word at 1080px
-- [ ] The link reading opens its card: a minute of packets received (green)
-      and lost (red), the link speed under it (with the baud on a serial
-      link); a press anywhere else or Escape closes it. Compact: the same card
-      tops the link panel.
+- [ ] The link reading opens its card: packets received (green) and lost
+      (red) over 1, 5 or 15 minutes, the share received as the headline, then
+      link speed (with the baud on a serial link), last heard, round trip and
+      the window's lowest rate, total lost and longest gap; a press anywhere
+      else or Escape closes it. Switching the window moves nothing but the
+      graph and the figures. Compact: the same card tops the link panel.
+- [ ] With a SiK or ELRS radio the card adds radio signal, fade margin, buffer
+      and errors; at a wrong baud rate it shows the baud-rate hint.
 
 ### Footer
 

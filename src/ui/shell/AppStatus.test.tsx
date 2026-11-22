@@ -113,6 +113,7 @@ describe('the link card', () => {
       badFrames: 0,
       heartbeatAgeMs: 200,
       rttMs: 40,
+      radio: null,
     })
 
   it('opens from the link reading with the last minute and the link speed, and closes on a press elsewhere', () => {
@@ -130,7 +131,14 @@ describe('the link card', () => {
     expect(card.querySelector('.link-card__key--received')?.textContent).toBe('Received 104/s')
     expect(card.querySelector('.link-card__key--lost')?.textContent).toBe('Lost 6/s')
     expect(card.querySelectorAll('polyline')).toHaveLength(2)
-    expect(card.querySelector('.link-card__speed dd')?.textContent).toBe('4.0 kB/s')
+    expect(card.querySelector('.link-card__rows dd')?.textContent).toBe('4.0 kB/s')
+    expect(card.querySelector('.link-card__quality')?.textContent).toBe('Link quality97.3%')
+    expect(card.textContent).toContain('40 ms')
+    expect(card.textContent).not.toContain('Radio signal')
+    const five = screen.getByRole('button', { name: '5 min' })
+    act(() => five.click())
+    expect(five.getAttribute('aria-pressed')).toBe('true')
+    expect(card.querySelector('.link-card__axis')?.textContent).toContain('5 min ago')
     act(() => {
       fireEvent.pointerDown(document.body)
     })

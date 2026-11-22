@@ -32,7 +32,8 @@ import { fetchParamMetadata } from './param-metadata'
 const VERSION_WAIT_MS = 3000
 
 const HANDSHAKE_TIMEOUT_MS = 5000
-const LINK_LOST_AFTER_MS = 3000
+/** Heartbeat silence after which the link counts as lost; the link card warns before it. */
+export const LINK_LOST_AFTER_MS = 3000
 const SNAPSHOT_INTERVAL_MS = 200
 
 /**

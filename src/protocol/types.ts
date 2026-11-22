@@ -230,6 +230,24 @@ export interface LinkStats {
   heartbeatAgeMs: number
   /** Smoothed request-to-reply time, or null before it has been measured. */
   rttMs: number | null
+  /** The newest RADIO_STATUS (a SiK or similar telemetry radio), or null without a recent one. */
+  radio: RadioStatus | null
+}
+
+/**
+ * A telemetry radio's own report. Signal and noise are in the radio's units
+ * (0-254); the remote values are the other end's. The error counts are totals
+ * since the radio started.
+ */
+export interface RadioStatus {
+  rssi: number
+  remrssi: number
+  noise: number
+  remnoise: number
+  /** Free transmit buffer, percent. */
+  txbuf: number
+  rxerrors: number
+  fixed: number
 }
 
 export interface ParamRecord {

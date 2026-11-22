@@ -8372,9 +8372,14 @@ body.is-splitting .flight-map {
     min-height: var(--app-touch);
   }
   /* Controls the design system does not draw: sub-tabs (Power's batteries)
-     and the compass order's arrows. */
+     and the compass order's arrows. *
   & .app-subtab {
     min-height: var(--app-touch);
+  }
+  /* The link card's window switch. */
+  & .link-card__window {
+    min-height: var(--app-touch);
+    min-width: var(--app-touch);
   }
   & .compass-prio {
     --prio-moves-w: calc(var(--app-touch) * 2 + var(--la-space-1));
@@ -9060,10 +9065,69 @@ button.compact-status__item:hover,
   font-size: var(--la-size-xs);
   color: var(--la-ink-3);
 }
-.link-card__speed {
+.link-card__rows {
   min-width: 0;
   padding-top: var(--la-space-2);
   border-top: 1px solid var(--la-line);
+}
+.link-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--la-space-3);
+}
+.link-card__quality {
+  display: flex;
+  align-items: baseline;
+  gap: var(--la-space-2);
+  font-size: var(--la-size-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.link-card__quality-label {
+  font-size: var(--la-size-md);
+  font-weight: 400;
+  color: var(--la-ink-2);
+}
+.link-card__val--warn {
+  color: var(--la-warn);
+}
+.link-card__val--bad {
+  color: var(--la-bad);
+}
+/* The window switch is a working control, so blue when chosen. */
+.link-card__windows {
+  display: flex;
+  border: 1px solid var(--la-line-strong);
+  border-radius: var(--la-radius-sm);
+  overflow: hidden;
+}
+.link-card__window {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--la-ink-2);
+  font: inherit;
+  font-size: var(--la-size-sm);
+  padding: var(--la-space-1) var(--la-space-2);
+  cursor: pointer;
+}
+.link-card__window + .link-card__window {
+  border-left: 1px solid var(--la-line-strong);
+}
+.link-card__window:hover {
+  color: var(--la-ink);
+}
+.link-card__window[aria-pressed='true'] {
+  background: var(--la-blue);
+  color: var(--app-on-dark);
+}
+.link-card__window:focus-visible {
+  outline: none;
+  box-shadow: var(--la-ring);
+}
+.link-card__hint {
+  margin: 0;
 }
 .bar-pop__note {
   margin: 0;
