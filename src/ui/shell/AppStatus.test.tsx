@@ -4,6 +4,8 @@ import AppStatus from './AppStatus'
 import { useVehicleStore } from '../../stores/vehicle-store'
 import { useConnectionStore } from '../../stores/connection-store'
 import { SENSOR_BITS } from '../../protocol/sensors'
+import { clearLinkHistory, recordLinkStats } from '../../stores/link-history-store'
+import { fireEvent } from '@testing-library/react'
 
 // With no vehicle the status row is not drawn at all, as in QGroundControl
 // and Betaflight.
@@ -98,5 +100,40 @@ describe('the app bar status row', () => {
     )
     render(<AppStatus />)
     expect(screen.getByText('connect ECONNREFUSED 127.0.0.1:5760')).toBeTruthy()
+  })
+})
+
+describe('the link card', () => {
+  const report = (rxCount: number, lost: number, rxBytes: number) =>
+    recordLinkStats({
+      rxCount,
+      lost,
+      rxBytes,
+      droppedBytes: 0,
+      badFrames: 0,
+      heartbeatAgeMs: 200,
+      rttMs: 40,
+    })
+
+  it('opens from the link reading with the last minute and the link speed, and closes on a press elsewhere', () => {
+    clearLinkHistory()
+    connected()
+    act(() => {
+      report(110, 0, 4200)
+      report(104, 6, 4000)
+    })
+    render(<AppStatus />)
+    const link = document.querySelector('button.app-status__link') as HTMLButtonElement
+    expect(link).not.toBeNull()
+    act(() => link.click())
+    const card = document.querySelector('.bar-pop .link-card')!
+    expect(card.querySelector('.link-card__key--received')?.textContent).toBe('Received 104/s')
+    expect(card.querySelector('.link-card__key--lost')?.textContent).toBe('Lost 6/s')
+    expect(card.querySelectorAll('polyline')).toHaveLength(2)
+    expect(card.querySelector('.link-card__speed dd')?.textContent).toBe('4.0 kB/s')
+    act(() => {
+      fireEvent.pointerDown(document.body)
+    })
+    expect(document.querySelector('.link-card')).toBeNull()
   })
 })

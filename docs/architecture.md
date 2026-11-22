@@ -171,6 +171,12 @@ mechanisms behind them.
   from the vehicle's thresholds (`BATT_LOW_VOLT`, `BATT_CRT_VOLT`, the 3D-fix requirement). The
   status word shares `armReadiness` with the Preflight pane, and strings come from
   `hud-draw.ts`'s formatters.
+- The link reading opens a card (`ui/shell/LinkCard.tsx`) with the last minute, one sample per
+  link report (`stores/link-history-store.ts`): packets received in green and lost in red, then
+  the link's speed (bytes received a second, and a serial line's baud). Lost counts frames that
+  never arrived, from gaps in each sender's sequence numbers (`protocol/seq-gaps.ts`; a jump of
+  128 or more is a restart, not loss), and frames that arrived corrupt (the framer's bad frames).
+  The compact bar's link panel shows the same card.
 - Parameter download progress (`ui/shell/ParamProgress.tsx`) is on the app bar because the
   download runs on connect, reboot and gating writes, not for one screen. It keys off
   `progress` as well as `loadState` (a quiet refresh never touches `loadState`) and is

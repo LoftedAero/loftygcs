@@ -1,6 +1,7 @@
 // The protocol engine: the single stateful object between raw link bytes and
 // typed events. Environment-agnostic, so it runs in the app's Web Worker and
 // in plain Node for tests and SITL integration runs.
+import { SeqGapCounter } from './seq-gaps'
 import { MavFramer, encodeFrame } from './frames'
 import { decodeFrameFields } from './serializer'
 import { collectFields } from './fields'
@@ -113,7 +114,10 @@ export class ProtocolEngine {
   private vehicleSysid: number | null = null
   private vehicleCompid = 1
   private streamsRequested = false
-  private lastStats = { frames: 0, droppedBytes: 0, badFrames: 0 }
+  private lastStats = { bytes: 0, frames: 0, droppedBytes: 0, badFrames: 0 }
+  private seqGaps = new SeqGapCounter()
+  /** Frames lost since the last link report. */
+  private lost = 0
   // Always counted (cheap next to the decode), but only snapshotted while the
   // inspector is open.
   private inspectRows = new Map<
@@ -197,6 +201,7 @@ export class ProtocolEngine {
     this.streamsRequested = false
     this.linkGen++
     this.rtt.reset()
+    this.seqGaps.reset()
     this.timesyncSent.clear()
     this.setInspecting(false)
     this.inspectRows.clear()
@@ -209,6 +214,7 @@ export class ProtocolEngine {
 
   pushBytes(bytes: Uint8Array) {
     for (const frame of this.framer.push(bytes)) {
+      this.lost += this.seqGaps.observe(frame.sysid, frame.compid, frame.seq)
       const decoded = decodeFrameFields(frame.msgid, frame.payload)
       if (!decoded) continue
       this.handleMessage({
@@ -747,6 +753,8 @@ export class ProtocolEngine {
         t: 'linkStats',
         stats: {
           rxCount: s.frames - this.lastStats.frames,
+          lost: this.lost,
+          rxBytes: s.bytes - this.lastStats.bytes,
           droppedBytes: s.droppedBytes - this.lastStats.droppedBytes,
           badFrames: s.badFrames - this.lastStats.badFrames,
           heartbeatAgeMs: this.lastHeartbeatAt < 0 ? -1 : Date.now() - this.lastHeartbeatAt,
@@ -755,5 +763,6 @@ export class ProtocolEngine {
       },
     })
     this.lastStats = { ...s }
+    this.lost = 0
   }
 }

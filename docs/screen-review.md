@@ -370,6 +370,10 @@ link lost, connected but unidentified, Not ready, Ready, Armed and Failsafe.
 - [ ] The firmware and version readout matches the Firmware tab after a flash
 - [ ] At narrow widths the firmware readout drops at 1700px, the other
       readings at 1500px, and the status word at 1080px
+- [ ] The link reading opens its card: a minute of packets received (green)
+      and lost (red), the link speed under it (with the baud on a serial
+      link); a press anywhere else or Escape closes it. Compact: the same card
+      tops the link panel.
 
 ### Footer
 

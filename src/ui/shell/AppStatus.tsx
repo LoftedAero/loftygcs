@@ -6,6 +6,8 @@ import { useFlightLayoutStore } from '../../stores/flight-layout-store'
 import { SENSOR_BITS } from '../../protocol/sensors'
 import { batteryLabel, gpsKind, gpsUsable, linkLabel } from '../tabs/flight/hud-draw'
 import { useParamStore } from '../../stores/param-store'
+import BarPopover from './BarPopover'
+import LinkCard from './LinkCard'
 import {
   barBattery,
   barFirmware,
@@ -145,14 +147,23 @@ export default function AppStatus() {
         />
       )}
 
+      {/* The link reading opens its last minute: packets received and lost,
+          and the link's speed. */}
       {present && (
-        <Item
-          slot="link"
-          cap="Link"
-          icon={<SignalIcon bars={signalBars(rcRssi)} />}
-          value={link || '—'}
+        <BarPopover
+          className="app-status__item app-status__item--link app-status__link"
+          label="Link"
           title={`Link — ${linkLabel(rcRssi, rxCount) || 'nothing reported'}`}
-        />
+          button={
+            <>
+              <SignalIcon bars={signalBars(rcRssi)} />
+              <span className="app-sr-only">Link</span>
+              <span className="app-status__val">{link || '—'}</span>
+            </>
+          }
+        >
+          {() => <LinkCard />}
+        </BarPopover>
       )}
 
       {/* Last and without a reserved width: mode names come from firmware

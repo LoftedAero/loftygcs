@@ -1,3 +1,4 @@
+import LinkCard from './LinkCard'
 import { useEffect, useState } from 'react'
 import { useConnectionStore } from '../../stores/connection-store'
 import { useVehicleStore } from '../../stores/vehicle-store'
@@ -311,10 +312,11 @@ export function CompactLink() {
     >
       {(close) => (
         <>
+          {/* The desktop bar's link card, whose legend gives the message rate. */}
+          <LinkCard />
           <Rows
             rows={[
               ['Receiver signal', rcRssi >= 0 ? `${Math.round((rcRssi / 254) * 100)}%` : '—'],
-              ['Messages', stats ? `${stats.rxCount}/s` : '—'],
               ['Round trip', stats?.rttMs != null ? `${Math.round(stats.rttMs)} ms` : '—'],
               [
                 'Last heartbeat',

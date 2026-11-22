@@ -113,6 +113,23 @@ describe('ProtocolEngine', () => {
     }
   })
 
+  it('reports frames lost to sequence gaps and the bytes received', () => {
+    engine.start()
+    vi.advanceTimersByTime(1000) // a report with nothing in it
+    const frames = [0, 1, 4].map((seq) =>
+      encodeFrame('STATUSTEXT', { severity: 6, text: 'x' }, seq, 1, 1),
+    )
+    for (const f of frames) engine.pushBytes(f)
+    vi.advanceTimersByTime(1000)
+    const stats = events()
+      .filter((e) => e.t === 'linkStats')
+      .at(-1)
+    if (stats?.t !== 'linkStats') throw new Error('no link report')
+    expect(stats.stats.rxCount).toBe(3)
+    expect(stats.stats.lost).toBe(2) // seq 2 and 3 never came
+    expect(stats.stats.rxBytes).toBe(frames.reduce((n, f) => n + f.length, 0))
+  })
+
   describe('telemetry requests', () => {
     const planeHeartbeat = () =>
       encodeFrame(

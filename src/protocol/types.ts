@@ -218,6 +218,10 @@ export type TelemetryDelta =
 export interface LinkStats {
   /** Packets parsed OK since the last report. */
   rxCount: number
+  /** Frames lost on the way since the last report, from gaps in the senders' sequence numbers. */
+  lost: number
+  /** Bytes received since the last report, framed or not. */
+  rxBytes: number
   /** Bytes discarded hunting for a frame boundary since the last report. */
   droppedBytes: number
   /** Frames whose CRC failed or whose msgid is unknown. */
