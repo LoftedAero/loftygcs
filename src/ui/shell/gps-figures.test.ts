@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   constellationsText,
+  receiverFigure,
+  versionText,
   dopText,
   gpsParamName,
   gpsTypeText,
@@ -39,5 +41,19 @@ describe('gps figures', () => {
     expect(switchingText(0, 1)).toBe('GPS 2')
     expect(switchingText(4, 0)).toBe('GPS 1 while it has a 3D fix')
     expect(switchingText(7, 0)).toBeNull()
+  })
+
+  it('never calls a reporting receiver off, and names one that announced itself', () => {
+    expect(receiverFigure(1, 0, undefined, undefined, 'GPS1_TYPE').value).toBe('Off')
+    expect(receiverFigure(1, 0, undefined, undefined, 'GPS1_TYPE', true).value).toBe('—')
+    const id = { driver: 'u-blox', notFound: false, module: 'SAM-M10Q', hw: '000A0000', sw: 'X' }
+    expect(receiverFigure(1, 0, id, undefined, 'GPS1_TYPE').value).toBe('u-blox SAM-M10Q')
+  })
+
+  it('drops the end of a version cut short by STATUSTEXT', () => {
+    const id = { driver: null, notFound: false, module: 'SAM-M10Q', hw: '000A0000', sw: '' }
+    expect(versionText({ ...id, sw: 'ROM SPG 5.10 (7' })).toBe('ROM SPG 5.10')
+    expect(versionText({ ...id, sw: 'ROM SPG 5.10 (7b202e)' })).toBe('ROM SPG 5.10 (7b202e)')
+    expect(versionText({ ...id, sw: '' })).toBeNull()
   })
 })

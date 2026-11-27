@@ -87,6 +87,7 @@ function Receiver({
     id,
     gpsParam(entries, n, 'CAN_NODEID'),
     typeParam,
+    report !== undefined,
   )
   const version = versionText(id)
   const rate = updateRateText(gpsParam(entries, n, 'RATE_MS'))

@@ -80,14 +80,20 @@ export function receiverFigure(
   id: GpsIdentity | undefined,
   nodeId: number | undefined,
   typeParam: string,
+  reporting = false,
 ): Figure {
-  if (type === 0) return { value: 'Off', tone: 'warn', title: `${typeParam} is None` }
   const named = id ? receiverText(id) : null
   if (named) return { value: named, title: `GPS ${n} as it announced itself at boot` }
+  // A receiver that is reporting is not off, whatever a downloaded setting says: ArduPilot
+  // sends nothing for a receiver at None, and a parameter set from before a change and a
+  // reboot can still hold 0.
+  if (type === 0 && !reporting) {
+    return { value: 'Off', tone: 'warn', title: `${typeParam} is None` }
+  }
   if (id?.notFound) {
     return { value: 'Not found', tone: 'bad', title: `GPS ${n} is set but did not answer` }
   }
-  const set = type === undefined ? null : gpsTypeText(type)
+  const set = type === undefined || type === 0 ? null : gpsTypeText(type)
   if (nodeId && nodeId > 0) {
     return { value: `DroneCAN node ${nodeId}`, title: `Set by ${typeParam}: ${set ?? 'unknown'}` }
   }
@@ -97,9 +103,14 @@ export function receiverFigure(
   }
 }
 
-/** The version line a u-blox receiver reported, or null. */
+/**
+ * The version a u-blox receiver reported, or null. STATUSTEXT carries 50 characters, so a line
+ * naming its module loses the end of its build hash; an unclosed parenthesis is dropped.
+ */
 export function versionText(id: GpsIdentity | undefined): string | null {
-  return id?.sw ? id.sw : null
+  if (!id?.sw) return null
+  const open = id.sw.lastIndexOf('(')
+  return open > 0 && !id.sw.includes(')', open) ? id.sw.slice(0, open).trimEnd() : id.sw
 }
 
 const CONSTELLATIONS = ['GPS', 'SBAS', 'Galileo', 'BeiDou', 'IMES', 'QZSS', 'GLONASS', 'NavIC']
