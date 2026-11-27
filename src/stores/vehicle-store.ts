@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { frameName, knownAirframe, type KnownAirframe } from '../protocol/airframe'
 import { boardNameFromBanner, parseRcoutBanner, type RcoutBanner } from '../protocol/rcout-banner'
-import type { FirmwareVersion } from '../protocol/types'
+import { withGpsBanner, type GpsIdentity } from '../protocol/gps-banner'
+import type { FirmwareVersion, GpsDetail } from '../protocol/types'
 
 // Throttled snapshot of vehicle state for ordinary React components (mode
 // label, battery readout, GPS badge). The connection service pushes here at
@@ -62,6 +63,13 @@ export interface VehicleSnapshot {
    * still here, with fix 0.
    */
   gps2: { fix: number; sats: number; hdop: number } | null
+  /** Each receiver's latest full report, by number (1, 2), for the GPS card. */
+  gpsReceivers: Record<number, GpsDetail>
+  /**
+   * What each receiver has said about itself, by number. Latched, because
+   * ArduPilot says it once, at boot, and it soon leaves the status ring.
+   */
+  gpsIds: Record<number, GpsIdentity>
   rcChannels: number[]
   /** RC receiver RSSI, 0-254. 255 (or -1 here) means the link does not report it. */
   rcRssi: number
@@ -152,6 +160,8 @@ const EMPTY: VehicleSnapshot = {
   gpsSats: 0,
   gpsHdop: 0,
   gps2: null,
+  gpsReceivers: {},
+  gpsIds: {},
   rcChannels: [],
   rcRssi: -1,
   servoOutputsUs: [],
@@ -195,6 +205,7 @@ export const useVehicleStore = create<VehicleStore>((set) => ({
       // output modes. Other lines parse to null and leave it alone.
       rcout: parseRcoutBanner(st.text) ?? s.rcout,
       boardName: boardNameFromBanner(st.text) ?? s.boardName,
+      gpsIds: withGpsBanner(s.gpsIds, st.text),
     })),
   reset: () => set({ ...EMPTY, statusTexts: [] }),
 }))

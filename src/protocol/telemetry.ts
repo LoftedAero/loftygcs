@@ -2,7 +2,7 @@
 // volts rather than the wire's centidegrees, millimeters and centiamps. All
 // wire unit conversion happens here.
 import { attitudeFromMountStatus, attitudeFromQuaternion } from './gimbal'
-import type { DecodedMessage, TelemetryDelta } from './types'
+import type { DecodedMessage, GpsDetail, TelemetryDelta } from './types'
 
 /** SERVO_OUTPUT_RAW carries a fixed servo1Raw..servo16Raw, not a count field. */
 const SERVO_OUTPUT_COUNT = 16
@@ -135,27 +135,33 @@ export function messageToDeltas(msg: DecodedMessage): TelemetryDelta[] {
           breachType: f.breachType as number,
         },
       ]
-    case 'GPS_RAW_INT':
+    case 'GPS_RAW_INT': {
+      const detail = gpsDetail(f, false)
       return [
         {
           k: 'gps',
-          fixType: f.fixType as number,
-          satellites: f.satellitesVisible as number,
+          fixType: detail.fix,
+          satellites: detail.sats,
           // eph is centimeters of horizontal spread; HDOP is the familiar form.
           hdop: (f.eph as number) / 100,
+          detail,
         },
       ]
+    }
     // GPS_RAW_INT is always the first receiver, whichever one the vehicle
     // navigates on; the second has its own message.
-    case 'GPS2_RAW':
+    case 'GPS2_RAW': {
+      const detail = gpsDetail(f, true)
       return [
         {
           k: 'gps2',
-          fixType: f.fixType as number,
-          satellites: f.satellitesVisible as number,
+          fixType: detail.fix,
+          satellites: detail.sats,
           hdop: (f.eph as number) / 100,
+          detail,
         },
       ]
+    }
     case 'RC_CHANNELS': {
       const count = Math.min((f.chancount as number) || 16, 16)
       const channels: number[] = []
@@ -219,4 +225,36 @@ export function mergeServoOutputs(
     next[base + i] = v
   })
   return next
+}
+
+/** A dilution of precision, or null for MAVLink's "unknown". */
+function dop(raw: unknown): number | null {
+  const v = Number(raw ?? 65535)
+  return v === 65535 ? null : v / 100
+}
+
+/** A positive extension field scaled, or null: ArduPilot sends 0 for "none". */
+function positive(raw: unknown, scale: number): number | null {
+  const v = Number(raw ?? 0)
+  return v > 0 ? v * scale : null
+}
+
+function gpsDetail(f: Record<string, unknown>, second: boolean): GpsDetail {
+  const yaw = Number(f.yaw ?? 0)
+  return {
+    fix: f.fixType as number,
+    sats: f.satellitesVisible as number,
+    hdop: dop(f.eph),
+    vdop: dop(f.epv),
+    latDeg: (f.lat as number) / 1e7,
+    lonDeg: (f.lon as number) / 1e7,
+    altMslM: (f.alt as number) / 1000,
+    hAccM: positive(f.hAcc, 1 / 1000),
+    vAccM: positive(f.vAcc, 1 / 1000),
+    velAccMs: positive(f.velAcc, 1 / 1000),
+    // 0 is "no yaw" and 36000 is north; 65535 is MAVLink's "unknown".
+    yawDeg: yaw === 0 || yaw === 65535 ? null : (yaw / 100) % 360,
+    rtkSats: second ? positive(f.dgpsNumch, 1) : null,
+    rtkAgeMs: second && Number(f.dgpsNumch ?? 0) > 0 ? Number(f.dgpsAge ?? 0) : null,
+  }
 }

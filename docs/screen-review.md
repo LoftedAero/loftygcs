@@ -370,6 +370,12 @@ link lost, connected but unidentified, Not ready, Ready, Armed and Failsafe.
 - [ ] The firmware and version readout matches the Firmware tab after a flash
 - [ ] At narrow widths the firmware readout drops at 1700px, the other
       readings at 1500px, and the status word at 1080px
+- [ ] The GPS reading opens its card: per receiver, what it is, fix,
+      satellites, HDOP / VDOP, accuracy, position, update rate and
+      constellations; a second receiver adds its own section and what the
+      vehicle navigates on. Connected before boot it names the receiver
+      ("u-blox M10"); connected after, it shows `GPS1_TYPE`'s setting. With
+      `GPS1_TYPE` at None it says so. Compact: the GPS panel is the same card.
 
 ### Footer
 

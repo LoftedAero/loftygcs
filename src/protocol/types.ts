@@ -176,9 +176,9 @@ export type TelemetryDelta =
        */
       chargeState: number
     }
-  | { k: 'gps'; fixType: number; satellites: number; hdop: number }
+  | { k: 'gps'; fixType: number; satellites: number; hdop: number; detail: GpsDetail }
   /** The second receiver, from GPS2_RAW, which ArduPilot sends while `GPS2_TYPE` is set. */
-  | { k: 'gps2'; fixType: number; satellites: number; hdop: number }
+  | { k: 'gps2'; fixType: number; satellites: number; hdop: number; detail: GpsDetail }
   | { k: 'rc'; channels: number[]; rssi: number }
   /**
    * What sixteen outputs are actually driving, from one SERVO_OUTPUT_RAW.
@@ -307,3 +307,28 @@ export type EngineOutput =
   | { t: 'evt'; evt: ProtocolEvent }
   | { t: 'res'; id: number; ok: true; data: unknown }
   | { t: 'res'; id: number; ok: false; error: string }
+
+/**
+ * One receiver's report, from GPS_RAW_INT or GPS2_RAW. A figure the receiver
+ * does not supply is null: MAVLink marks an unknown dilution with 65535, and
+ * ArduPilot sends an accuracy of 0 and a yaw of 0 when it has none.
+ */
+export interface GpsDetail {
+  fix: number
+  sats: number
+  hdop: number | null
+  vdop: number | null
+  latDeg: number
+  lonDeg: number
+  altMslM: number
+  /** One-sigma horizontal and vertical position accuracy. */
+  hAccM: number | null
+  vAccM: number | null
+  /** One-sigma speed accuracy. */
+  velAccMs: number | null
+  /** Heading from a moving-baseline or dual-antenna receiver. */
+  yawDeg: number | null
+  /** RTK correction satellites and age; GPS2_RAW only. */
+  rtkSats: number | null
+  rtkAgeMs: number | null
+}

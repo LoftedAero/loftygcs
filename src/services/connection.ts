@@ -482,9 +482,17 @@ class ConnectionService {
         p.gpsFix = d.fixType
         p.gpsSats = d.satellites
         p.gpsHdop = d.hdop
+        p.gpsReceivers = {
+          ...(p.gpsReceivers ?? useVehicleStore.getState().gpsReceivers),
+          1: d.detail,
+        }
         break
       case 'gps2':
         p.gps2 = { fix: d.fixType, sats: d.satellites, hdop: d.hdop }
+        p.gpsReceivers = {
+          ...(p.gpsReceivers ?? useVehicleStore.getState().gpsReceivers),
+          2: d.detail,
+        }
         break
       case 'rc':
         p.rcChannels = d.channels
