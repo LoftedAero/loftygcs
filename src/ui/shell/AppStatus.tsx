@@ -6,6 +6,8 @@ import { useFlightLayoutStore } from '../../stores/flight-layout-store'
 import { SENSOR_BITS } from '../../protocol/sensors'
 import { batteryLabel, gpsKind, gpsUsable, linkLabel } from '../tabs/flight/hud-draw'
 import { useParamStore } from '../../stores/param-store'
+import BarPopover from './BarPopover'
+import GpsCard from './GpsCard'
 import {
   barBattery,
   barFirmware,
@@ -132,17 +134,29 @@ export default function AppStatus() {
         />
       )}
 
+      {/* The GPS reading opens each receiver in detail: which receiver it is,
+          its fix and precision, and how it is set up. */}
       {present && (
-        <Item
-          slot="gps"
-          cap="GPS"
-          icon={<GpsIcon />}
-          value={gpsSats > 0 ? `${gpsKind(gpsFix)} · ${gpsSats}` : gpsKind(gpsFix)}
-          // ArduPilot's own threshold: below a 3D fix it refuses Loiter, Auto
-          // and RTL.
-          tone={gpsUsable(gpsFix) ? undefined : 'warn'}
+        <BarPopover
+          className={`app-status__item app-status__item--gps app-status__pop${
+            // ArduPilot's own threshold: below a 3D fix it refuses Loiter,
+            // Auto and RTL.
+            gpsUsable(gpsFix) ? '' : ' app-status__item--warn'
+          }`}
+          label="GPS"
           title={`GPS — ${gpsSats} satellites`}
-        />
+          button={
+            <>
+              <GpsIcon />
+              <span className="app-sr-only">GPS</span>
+              <span className="app-status__val">
+                {gpsSats > 0 ? `${gpsKind(gpsFix)} · ${gpsSats}` : gpsKind(gpsFix)}
+              </span>
+            </>
+          }
+        >
+          {() => <GpsCard />}
+        </BarPopover>
       )}
 
       {present && (

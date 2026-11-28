@@ -146,3 +146,53 @@ describe('the voice callouts’ messages', () => {
     ).toEqual([{ k: 'fence', breached: true, breachType: 2 }])
   })
 })
+
+describe('GPS_RAW_INT and GPS2_RAW', () => {
+  const gps = (msgName: string, fields: Record<string, number>): DecodedMessage => ({
+    msgid: msgName === 'GPS2_RAW' ? 124 : 24,
+    msgName,
+    sysid: 1,
+    compid: 1,
+    seq: 0,
+    fields: {
+      fixType: 3,
+      satellitesVisible: 12,
+      lat: -353632621,
+      lon: 1491652374,
+      alt: 584000,
+      ...fields,
+    },
+  })
+
+  it('reads the precision ArduPilot reports', () => {
+    const [d] = messageToDeltas(
+      gps('GPS_RAW_INT', { eph: 70, epv: 110, hAcc: 900, vAcc: 1600, velAcc: 250, yaw: 0 }),
+    )
+    expect(d).toMatchObject({
+      k: 'gps',
+      hdop: 0.7,
+      detail: { hdop: 0.7, vdop: 1.1, hAccM: 0.9, vAccM: 1.6, velAccMs: 0.25, yawDeg: null },
+    })
+    expect((d as { detail: { altMslM: number } }).detail.altMslM).toBe(584)
+  })
+
+  it('takes 65535 and zero as "not reported"', () => {
+    const [d] = messageToDeltas(
+      gps('GPS_RAW_INT', { eph: 65535, epv: 65535, hAcc: 0, vAcc: 0, velAcc: 0, yaw: 65535 }),
+    )
+    expect(d).toMatchObject({
+      detail: { hdop: null, vdop: null, hAccM: null, vAccM: null, velAccMs: null, yawDeg: null },
+    })
+  })
+
+  it('reads a second receiver with RTK and a heading, north as 36000', () => {
+    const [d] = messageToDeltas(
+      gps('GPS2_RAW', { fixType: 6, eph: 50, epv: 80, dgpsNumch: 11, dgpsAge: 600, yaw: 36000 }),
+    )
+    expect(d).toMatchObject({
+      k: 'gps2',
+      fixType: 6,
+      detail: { rtkSats: 11, rtkAgeMs: 600, yawDeg: 0 },
+    })
+  })
+})

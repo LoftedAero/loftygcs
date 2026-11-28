@@ -171,6 +171,11 @@ mechanisms behind them.
   from the vehicle's thresholds (`BATT_LOW_VOLT`, `BATT_CRT_VOLT`, the 3D-fix requirement). The
   status word shares `armReadiness` with the Preflight pane, and strings come from
   `hud-draw.ts`'s formatters.
+- The GPS reading opens a card (`ui/shell/GpsCard.tsx`, figures in `gps-figures.ts`), and
+  compact mode's GPS panel is the same card: per receiver, what it is, its fix, satellites,
+  HDOP/VDOP, one-sigma horizontal and vertical accuracy, a moving-baseline heading and RTK corrections where sent,
+  position, then its rate and constellations from `GPSn_*`. See
+  [GPS receivers](#gps-receivers-protocolgps-bannerts).
 - Parameter download progress (`ui/shell/ParamProgress.tsx`) is on the app bar because the
   download runs on connect, reboot and gating writes, not for one screen. It keys off
   `progress` as well as `loadState` (a quiet refresh never touches `loadState`) and is
@@ -307,6 +312,25 @@ A radio link can answer in seconds where USB answers in milliseconds: ELRS in MA
   streams as it would on the real link. Measured: Plane's 1,419 parameters in about 64 s and a
   40-item mission up and back in about 39 s; Copter 74 s and 58 s. The first 20 kB of a log
   over the log protocol takes about 65 s on Copter.
+
+### GPS receivers (`protocol/gps-banner.ts`)
+
+No MAVLink message or parameter names the receiver: `GPSn_TYPE` stays Auto, and only DroneCAN's
+`GPSn_CAN_NODEID` records what was found. ArduPilot says it in STATUSTEXT at boot ("GPS 1:
+probing for u-blox at 230400 baud" when the driver attaches, "GPS 1: detected u-blox" at its
+first fix, and for a u-blox "u-blox ZED-F9P 1 HW: ... SW: ..."), and writes the first and last
+lines at the head of every dataflash log. `vehicle-store` latches them per receiver; a GCS that
+connected after boot shows the setting instead.
+
+- ArduPilot sends no GPS_RAW_INT while `GPS1_TYPE` is None, and GPS2_RAW only while `GPS2_TYPE`
+  is set. The card says the first rather than showing an empty fix.
+- Not reported is 65535 for a dilution, and 0 for an accuracy or a yaw (whose north is 36000).
+- 4.6 renamed `GPS_TYPE`/`GPS_TYPE2` and friends to `GPS1_`/`GPS2_`; `gps-figures.ts` reads either.
+- The u-blox line runs past STATUSTEXT's 50 characters, so ArduPilot sends it as pieces sharing
+  an id. The status feed does not join pieces, so the version can end mid-hash and is trimmed at
+  the unclosed parenthesis.
+- `gps-banner.integration.test.ts` needs a freshly booted simulator: one already running has sent
+  its boot lines.
 
 ### Airframe banner (`protocol/airframe.ts`)
 

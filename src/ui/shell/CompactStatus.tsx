@@ -1,3 +1,4 @@
+import GpsCard from './GpsCard'
 import { useEffect, useState } from 'react'
 import { useConnectionStore } from '../../stores/connection-store'
 import { useVehicleStore } from '../../stores/vehicle-store'
@@ -200,9 +201,6 @@ function BatteryItem() {
 function GpsItem() {
   const fix = useVehicleStore((s) => s.gpsFix)
   const sats = useVehicleStore((s) => s.gpsSats)
-  const hdop = useVehicleStore((s) => s.gpsHdop)
-  const lat = useVehicleStore((s) => s.latDeg)
-  const lon = useVehicleStore((s) => s.lonDeg)
   return (
     <BarPopover
       className={`compact-status__item compact-status__gps${gpsUsable(fix) ? '' : ' app-status__item--warn'}`}
@@ -215,16 +213,7 @@ function GpsItem() {
         </>
       }
     >
-      {() => (
-        <Rows
-          rows={[
-            ['Fix', gpsKind(fix)],
-            ['Satellites', sats > 0 ? String(sats) : '—'],
-            ['HDOP', hdop > 0 ? hdop.toFixed(2) : '—'],
-            ['Position', lat !== 0 || lon !== 0 ? `${lat.toFixed(6)}, ${lon.toFixed(6)}` : '—'],
-          ]}
-        />
-      )}
+      {() => <GpsCard />}
     </BarPopover>
   )
 }
