@@ -18,6 +18,8 @@ const INCOMPAT_SIGNED = 0x01
 const SIGNATURE_LENGTH = 13
 
 export interface FramerStats {
+  /** Bytes fed in, framed or not: what the link carried. */
+  bytes: number
   frames: number
   droppedBytes: number
   badFrames: number
@@ -25,10 +27,11 @@ export interface FramerStats {
 
 export class MavFramer {
   private buf: Uint8Array = new Uint8Array(0)
-  readonly stats: FramerStats = { frames: 0, droppedBytes: 0, badFrames: 0 }
+  readonly stats: FramerStats = { bytes: 0, frames: 0, droppedBytes: 0, badFrames: 0 }
 
   /** Feed raw bytes; returns every complete, CRC-valid frame found. */
   push(bytes: Uint8Array): MavFrame[] {
+    this.stats.bytes += bytes.length
     if (this.buf.length === 0) {
       this.buf = bytes
     } else {

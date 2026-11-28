@@ -2,6 +2,7 @@
 // and the state machine between them. This is the single writer of
 // connection-store and vehicle-store; the UI calls connect()/disconnect()
 // and reads the stores.
+import { clearLinkHistory, recordLinkStats } from '../stores/link-history-store'
 import { TransportManager } from '../transport'
 import { useInspectorStore } from '../stores/inspector-store'
 import { useTrafficStore } from '../stores/traffic-store'
@@ -31,7 +32,8 @@ import { fetchParamMetadata } from './param-metadata'
 const VERSION_WAIT_MS = 3000
 
 const HANDSHAKE_TIMEOUT_MS = 5000
-const LINK_LOST_AFTER_MS = 3000
+/** Heartbeat silence after which the link counts as lost; the link card warns before it. */
+export const LINK_LOST_AFTER_MS = 3000
 const SNAPSHOT_INTERVAL_MS = 200
 
 /**
@@ -77,6 +79,7 @@ class ConnectionService {
   private pendingDirty = false
 
   async connect(opts: TransportOptions) {
+    clearLinkHistory()
     const { phase } = useConnectionStore.getState()
     if (phase !== 'idle' && phase !== 'error') await this.disconnect()
 
@@ -98,6 +101,12 @@ class ConnectionService {
    * Separate from `connect` because the reboot wait reopens the link
    * repeatedly without announcing each attempt as a new connection.
    */
+  /** The serial line's baud rate, or null on a network link (or none). */
+  linkBaudRate(): number | null {
+    const o = this.openedWith
+    return o && (o.kind === 'serial' || o.kind === 'uart') ? o.baudRate : null
+  }
+
   private async openLink(opts: TransportOptions) {
     this.openedWith = opts
     const worker = this.ensureWorker()
@@ -378,6 +387,7 @@ class ConnectionService {
         return
       case 'linkStats':
         setConnectionState({ linkStats: evt.stats })
+        recordLinkStats(evt.stats)
         if (conn.phase === 'connected' && evt.stats.heartbeatAgeMs > LINK_LOST_AFTER_MS) {
           setConnectionState({ phase: 'linkLost' })
         }

@@ -171,6 +171,22 @@ mechanisms behind them.
   from the vehicle's thresholds (`BATT_LOW_VOLT`, `BATT_CRT_VOLT`, the 3D-fix requirement). The
   status word shares `armReadiness` with the Preflight pane, and strings come from
   `hud-draw.ts`'s formatters.
+- The link reading opens a card (`ui/shell/LinkCard.tsx`, figures in `link-figures.ts`) over
+  the last 1, 5 or 15 minutes, one sample per link report (`stores/link-history-store.ts`):
+  packets received in green and lost in red, the share received as the headline, then the link
+  now (speed, last heard, round trip) and the worst of the window. Lost counts frames that never
+  arrived, from gaps in each sender's sequence numbers (`protocol/seq-gaps.ts`; a jump of 128 or
+  more is a restart, not loss), and frames that arrived corrupt (the framer's bad frames). A long
+  window is thinned to the graph's width by each bucket's peak, so a second of loss still shows.
+  - Last heard warns at half of `LINK_LOST_AFTER_MS` and turns red at it, the point where
+    `connection.ts` declares the link lost. Longest gap is the largest heartbeat age the
+    reports saw, so it resolves to about a second.
+  - Bytes that frame nothing (the framer's dropped bytes) over 5% of the last 10 s put up a
+    baud-rate hint: a mismatched baud rate produces exactly that and no packets.
+  - A telemetry radio's RADIO_STATUS (SiK, ELRS) adds its rows while one has arrived in the last
+    5 s. Signal and noise are the radio's own 0-254 units, not dBm, so they are shown bare; fade
+    margin is signal minus noise at each end.
+  - The compact bar's link panel shows the same card, plus the receiver's signal.
 - Parameter download progress (`ui/shell/ParamProgress.tsx`) is on the app bar because the
   download runs on connect, reboot and gating writes, not for one screen. It keys off
   `progress` as well as `loadState` (a quiet refresh never touches `loadState`) and is
