@@ -175,6 +175,15 @@ export type TelemetryDelta =
        * vehicle's own BATT_LOW/BATT_CRT thresholds.
        */
       chargeState: number
+      /** Each cell's voltage when the monitor measures cells, else null. */
+      cellsV: number[] | null
+      /** Charge drawn since boot in mAh, or null when not measured. */
+      consumedMah: number | null
+      /** Energy drawn since boot in Wh, or null when not measured. */
+      consumedWh: number | null
+      temperatureC: number | null
+      /** The vehicle's own estimate, or null when it makes none. */
+      timeRemainingS: number | null
     }
   | { k: 'gps'; fixType: number; satellites: number; hdop: number }
   /** The second receiver, from GPS2_RAW, which ArduPilot sends while `GPS2_TYPE` is set. */
@@ -214,6 +223,11 @@ export type TelemetryDelta =
    * 2 maximum altitude, 3 boundary.
    */
   | { k: 'fence'; breached: boolean; breachType: number }
+  /**
+   * RPM sensors 1 and 2, from RPM. ArduPilot sends it while either is enabled
+   * and -1 for one it has no reading from, which is null here.
+   */
+  | { k: 'rpm'; rpm: [number | null, number | null] }
 
 export interface LinkStats {
   /** Packets parsed OK since the last report. */

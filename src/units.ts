@@ -63,6 +63,14 @@ export function distanceLabel(unit: DistanceUnit): string {
   return DISTANCE[unit].label
 }
 
+/**
+ * The unit for distances flown rather than heights: kilometers beside meters,
+ * miles beside feet.
+ */
+export function longDistance(unit: DistanceUnit): { label: string; meters: number } {
+  return unit === 'ft' ? { label: 'mi', meters: 1609.344 } : { label: 'km', meters: 1000 }
+}
+
 // ------------------------------------------------------------------- speed
 
 export function toSpeed(ms: number, unit: SpeedUnit): number {

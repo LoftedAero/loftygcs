@@ -20,6 +20,12 @@ export interface BatteryReading {
   remainingPct: number
   /** MAV_BATTERY_CHARGE_STATE; 0 when the vehicle does not set it. */
   chargeState: number
+  /** Each cell's voltage when the monitor measures cells. */
+  cellsV: number[] | null
+  consumedMah: number | null
+  consumedWh: number | null
+  temperatureC: number | null
+  timeRemainingS: number | null
 }
 
 export interface VehicleSnapshot {
@@ -65,6 +71,8 @@ export interface VehicleSnapshot {
   rcChannels: number[]
   /** RC receiver RSSI, 0-254. 255 (or -1 here) means the link does not report it. */
   rcRssi: number
+  /** RPM sensors 1 and 2; empty until the vehicle sends RPM, null for no reading. */
+  rpm: (number | null)[]
   /**
    * Output values from SERVO_OUTPUT_RAW, index 0 is SERVO1. Empty until the
    * message first arrives, then 32 long; 0 is an output with nothing on it.
@@ -154,6 +162,7 @@ const EMPTY: VehicleSnapshot = {
   gps2: null,
   rcChannels: [],
   rcRssi: -1,
+  rpm: [],
   servoOutputsUs: [],
   airframe: null,
   rcout: null,

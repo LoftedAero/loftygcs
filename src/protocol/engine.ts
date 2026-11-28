@@ -62,6 +62,8 @@ const MESSAGE_RATES_HZ: readonly [number, number][] = [
   [36, 2], // SERVO_OUTPUT_RAW
   [62, 2], // NAV_CONTROLLER_OUTPUT
   [42, 1], // MISSION_CURRENT
+  // For the battery card; sent only while an RPM sensor is enabled.
+  [226, 1], // RPM
   // For the voice callouts: battery state rides on BATTERY_STATUS above.
   [162, 1], // FENCE_STATUS
   [245, 1], // EXTENDED_SYS_STATE
@@ -75,6 +77,7 @@ const EXTRA_MESSAGE_RATES_HZ: readonly [number, number][] = [
   [162, 1], // FENCE_STATUS
   [245, 1], // EXTENDED_SYS_STATE
   [242, 0.2], // HOME_POSITION
+  [226, 1], // RPM
 ]
 /** A link with a longer round trip gets half the message rates. */
 const SLOW_LINK_RTT_MS = 400

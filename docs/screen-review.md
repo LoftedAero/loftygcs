@@ -370,6 +370,12 @@ link lost, connected but unidentified, Not ready, Ready, Armed and Failsafe.
 - [ ] The firmware and version readout matches the Firmware tab after a flash
 - [ ] At narrow widths the firmware readout drops at 1700px, the other
       readings at 1500px, and the status word at 1080px
+- [ ] The battery reading opens its card: voltage and current over 1, 5 or 15
+      minutes on their own axes with the low and critical voltages dashed;
+      throttle, per cell, cells, consumed, left, time left and RPM; efficiency;
+      and the extremes since connecting. A smart battery adds its cells and
+      temperature; two monitors add a switch. Compact: the battery panel is the
+      same card.
 
 ### Footer
 

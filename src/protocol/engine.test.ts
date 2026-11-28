@@ -139,18 +139,19 @@ describe('ProtocolEngine', () => {
     it('asks a plane for each message by interval and never for saved streams', async () => {
       engine.start()
       engine.pushBytes(planeHeartbeat())
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 15; i++) {
         ack(511, 0)
         await vi.advanceTimersByTimeAsync(0)
       }
       expect(txMessages()).not.toContain('REQUEST_DATA_STREAM')
       const reqs = intervalRequests()
       expect(reqs[0]).toEqual([30, 250000]) // ATTITUDE at 4 Hz
-      // The eleven displayed messages, GPS2_RAW among them, then the voice
-      // callouts' fence, landed state and home.
-      expect(reqs).toHaveLength(14)
+      // The twelve displayed messages, GPS2_RAW and RPM among them, then the
+      // voice callouts' fence, landed state and home.
+      expect(reqs).toHaveLength(15)
       expect(reqs.map(([id]) => id)).toContain(124)
-      expect(reqs.slice(11).map(([id]) => id)).toEqual([162, 245, 242])
+      expect(reqs.map(([id]) => id)).toContain(226)
+      expect(reqs.slice(12).map(([id]) => id)).toEqual([162, 245, 242])
     })
 
     it('falls back to the stream request on firmware without SET_MESSAGE_INTERVAL', async () => {

@@ -6,6 +6,8 @@ import { useFlightLayoutStore } from '../../stores/flight-layout-store'
 import { SENSOR_BITS } from '../../protocol/sensors'
 import { batteryLabel, gpsKind, gpsUsable, linkLabel } from '../tabs/flight/hud-draw'
 import { useParamStore } from '../../stores/param-store'
+import BarPopover from './BarPopover'
+import BatteryCard from './BatteryCard'
 import {
   barBattery,
   barFirmware,
@@ -69,6 +71,7 @@ export default function AppStatus() {
   }
 
   const battery = barBattery(batteryV, batteryPct)
+  const batteryWarn = batteryTone(batteryV, lowVolt, critVolt)
   const link = barLink(rcRssi, rxCount)
   const hasBattery = reports(sensorsPresent, SENSOR_BITS.battery)
 
@@ -117,19 +120,29 @@ export default function AppStatus() {
           the hardware is fitted: "No GPS" is itself a reading, and it decides
           whether the position modes can be flown. It also keeps the row one
           width for every aircraft. */}
+      {/* The battery reading opens its voltage and current over time, with
+          what the pack is doing now and how efficiently it is being used. */}
       {present && (
-        <Item
-          slot="battery"
-          cap="Battery"
-          icon={<BatteryIcon fill={batteryFill(batteryPct)} />}
-          value={battery || '—'}
-          tone={batteryTone(batteryV, lowVolt, critVolt)}
+        <BarPopover
+          className={`app-status__item app-status__item--battery app-status__pop${
+            batteryWarn ? ` app-status__item--${batteryWarn}` : ''
+          }`}
+          label="Battery"
           title={
             hasBattery
               ? `Battery — ${batteryLabel(batteryV, batteryA, batteryPct) || 'nothing reported'}`
               : 'Battery — the vehicle reports no monitor'
           }
-        />
+          button={
+            <>
+              <BatteryIcon fill={batteryFill(batteryPct)} />
+              <span className="app-sr-only">Battery</span>
+              <span className="app-status__val">{battery || '—'}</span>
+            </>
+          }
+        >
+          {() => <BatteryCard />}
+        </BarPopover>
       )}
 
       {present && (
