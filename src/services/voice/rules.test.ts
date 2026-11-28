@@ -127,7 +127,19 @@ describe('link callouts', () => {
 
 describe('battery callouts', () => {
   const pack = (chargeState: number) => ({
-    batteries: { 0: { voltageV: 15, currentA: 10, remainingPct: 40, chargeState } },
+    batteries: {
+      0: {
+        voltageV: 15,
+        currentA: 10,
+        remainingPct: 40,
+        chargeState,
+        cellsV: null,
+        consumedMah: null,
+        consumedWh: null,
+        temperatureC: null,
+        timeRemainingS: null,
+      },
+    },
   })
 
   it('says a battery state only when it gets worse', () => {

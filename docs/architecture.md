@@ -171,6 +171,11 @@ mechanisms behind them.
   from the vehicle's thresholds (`BATT_LOW_VOLT`, `BATT_CRT_VOLT`, the 3D-fix requirement). The
   status word shares `armReadiness` with the Preflight pane, and strings come from
   `hud-draw.ts`'s formatters.
+- The battery reading opens a card (`ui/shell/BatteryCard.tsx`, figures in `battery-figures.ts`,
+  samples in `stores/battery-history-store.ts`), and compact mode's battery panel is the same
+  card: voltage (blue, left axis) and current (`--app-batt-amps`, right axis) over 1, 5 or
+  15 minutes, then the pack now, efficiency, and extremes since connecting. See
+  [Battery card](#battery-card-uishellbattery-figurests).
 - Parameter download progress (`ui/shell/ParamProgress.tsx`) is on the app bar because the
   download runs on connect, reboot and gating writes, not for one screen. It keys off
   `progress` as well as `loadState` (a quiet refresh never touches `loadState`) and is
@@ -307,6 +312,27 @@ A radio link can answer in seconds where USB answers in milliseconds: ELRS in MA
   streams as it would on the real link. Measured: Plane's 1,419 parameters in about 64 s and a
   40-item mission up and back in about 39 s; Copter 74 s and 58 s. The first 20 kB of a log
   over the log protocol takes about 65 s on Copter.
+
+### Battery card (`ui/shell/battery-figures.ts`)
+
+One sample a second per monitor, taken on the link report, so the graph is React-state rate.
+
+- BATTERY_STATUS's voltage slots hold cells only from a monitor that measures them (one slot per
+  cell, the rest 65535). Otherwise ArduPilot writes the pack total into the first slot and
+  carries the rest into the next, so the slots are read as cells only when there are two or more
+  and each is under 5 V (`cellVoltages`). Unmeasured is -1 for current, consumed mAh and energy
+  (hectojoules, 36 to the Wh), INT16_MAX for temperature and 0 for time remaining.
+- The cell count is the battery's, else `OSD_CELL_COUNT`, else the fewest cells that hold the
+  highest voltage seen at 4.35 V a cell (a full LiHV pack is not a cell more). A pack connected
+  well below half charge reads a cell short, and the card says "estimated".
+- ArduPilot sends no SMART_BATTERY_INFO or BATTERY_INFO, so there is no cycle count or health.
+- RPM is sent only while `RPM1_TYPE` or `RPM2_TYPE` is set, -1 for a sensor without a reading.
+  Plane gets it by interval with the rest; every vehicle also gets it in the extra requests.
+  Type 10 is SITL's simulated sensor (not in the parameter's value list);
+  `battery.integration.test.ts` reads it when the simulator's defaults set it.
+- Pack resistance is a least-squares fit of voltage on current and time over the window, the time
+  term taking out discharge; it needs 3 A of spread. Efficiency is per distance (km or mi, from
+  the distance unit) above 3 m/s over the ground, per minute below.
 
 ### Airframe banner (`protocol/airframe.ts`)
 

@@ -1,14 +1,14 @@
+import BatteryCard from './BatteryCard'
 import { useEffect, useState } from 'react'
 import { useConnectionStore } from '../../stores/connection-store'
 import { useVehicleStore } from '../../stores/vehicle-store'
 import { useParamStore } from '../../stores/param-store'
 import { useUiStore } from '../../stores/ui-store'
 import { connectionService } from '../../services/connection'
-import { SENSOR_BITS } from '../../protocol/sensors'
 import { LaButton } from '../components/La'
 import BarPopover from './BarPopover'
 import { BatteryIcon, GpsIcon, SignalIcon } from './AppStatus'
-import { barStatus, batteryFill, batteryTone, reports, signalBars } from './app-status'
+import { barStatus, batteryFill, batteryTone, signalBars } from './app-status'
 import { gpsKind, gpsUsable, HUD_MESSAGE_SEVERITY } from '../tabs/flight/hud-draw'
 import PreflightPanel from '../tabs/flight/PreflightPanel'
 import { useModeChange } from '../tabs/flight/useFlightActions'
@@ -158,9 +158,7 @@ function ModeItem() {
 
 function BatteryItem() {
   const volts = useVehicleStore((s) => s.batteryV)
-  const amps = useVehicleStore((s) => s.batteryA)
   const pct = useVehicleStore((s) => s.batteryPct)
-  const sensorsPresent = useVehicleStore((s) => s.sensorsPresent)
   const lowVolt = useParamStore((s) => s.entries.get('BATT_LOW_VOLT')?.value)
   const critVolt = useParamStore((s) => s.entries.get('BATT_CRT_VOLT')?.value)
   const tone = batteryTone(volts, lowVolt, critVolt)
@@ -178,21 +176,7 @@ function BatteryItem() {
         </>
       }
     >
-      {() =>
-        reports(sensorsPresent, SENSOR_BITS.battery) ? (
-          <Rows
-            rows={[
-              ['Voltage', volts > 0 ? `${volts.toFixed(2)}V` : '—'],
-              ['Current', amps >= 0 ? `${amps.toFixed(1)}A` : '—'],
-              ['Remaining', pct >= 0 ? `${Math.round(pct)}%` : '—'],
-              ['Low at', lowVolt ? `${lowVolt}V` : '—'],
-              ['Critical at', critVolt ? `${critVolt}V` : '—'],
-            ]}
-          />
-        ) : (
-          <p className="bar-pop__note">No battery monitor</p>
-        )
-      }
+      {() => <BatteryCard />}
     </BarPopover>
   )
 }

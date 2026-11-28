@@ -114,8 +114,22 @@ export function messageToDeltas(msg: DecodedMessage): TelemetryDelta[] {
           currentA: (f.currentBattery as number) < 0 ? -1 : (f.currentBattery as number) / 100,
           remainingPct: f.batteryRemaining as number,
           chargeState: (f.chargeState as number | undefined) ?? 0,
+          cellsV: cellVoltages(
+            (f.voltages as number[] | undefined) ?? [],
+            (f.voltagesExt as number[] | undefined) ?? [],
+          ),
+          // -1 is "not measured", for both.
+          consumedMah: measured(f.currentConsumed, 1),
+          // Hectojoules: 36 to a watt-hour.
+          consumedWh: measured(f.energyConsumed, 36),
+          // INT16_MAX is "no sensor".
+          temperatureC:
+            Number(f.temperature ?? 0x7fff) === 0x7fff ? null : Number(f.temperature) / 100,
+          timeRemainingS: positive(f.timeRemaining, 1),
         },
       ]
+    case 'RPM':
+      return [{ k: 'rpm', rpm: [rpmValue(f.rpm1), rpmValue(f.rpm2)] }]
     case 'HOME_POSITION':
       return [
         {
@@ -199,6 +213,40 @@ export function packVoltage(voltages: readonly number[], ext: readonly number[])
     ...ext.filter((mv) => mv !== 0 && mv !== UNUSED),
   ]
   return used.length ? used.reduce((a, b) => a + b, 0) / 1000 : null
+}
+
+/**
+ * Each cell's voltage, or null when the slots carry the pack total instead.
+ *
+ * A monitor that measures cells fills one slot per cell and leaves the rest
+ * at 65535 (0 in the extension). One that does not writes the total into the
+ * first slot, up to 65,534 mV, and carries the remainder into the next. So
+ * the slots are cells only when there are two or more and each could be one.
+ */
+export function cellVoltages(voltages: readonly number[], ext: readonly number[]): number[] | null {
+  const UNUSED = 0xffff
+  const MAX_CELL_MV = 5000
+  const used = [...voltages, ...ext].filter((mv) => mv !== UNUSED && mv !== 0)
+  if (used.length < 2 || used.some((mv) => mv > MAX_CELL_MV)) return null
+  return used.map((mv) => mv / 1000)
+}
+
+/** A count over its divisor, or null for MAVLink's -1 (not measured) or a field left out. */
+function measured(raw: unknown, divisor: number): number | null {
+  const v = Number(raw ?? -1)
+  return v < 0 ? null : v / divisor
+}
+
+/** A positive field scaled, or null: ArduPilot sends 0 for "none". */
+function positive(raw: unknown, scale: number): number | null {
+  const v = Number(raw ?? 0)
+  return v > 0 ? v * scale : null
+}
+
+/** An RPM reading, or null for ArduPilot's -1 (no reading). */
+function rpmValue(raw: unknown): number | null {
+  const v = Number(raw ?? -1)
+  return Number.isFinite(v) && v >= 0 ? v : null
 }
 
 /**

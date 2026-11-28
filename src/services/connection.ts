@@ -2,6 +2,11 @@
 // and the state machine between them. This is the single writer of
 // connection-store and vehicle-store; the UI calls connect()/disconnect()
 // and reads the stores.
+import {
+  batteryInput,
+  clearBatteryHistory,
+  recordBatterySample,
+} from '../stores/battery-history-store'
 import { TransportManager } from '../transport'
 import { useInspectorStore } from '../stores/inspector-store'
 import { useTrafficStore } from '../stores/traffic-store'
@@ -77,6 +82,7 @@ class ConnectionService {
   private pendingDirty = false
 
   async connect(opts: TransportOptions) {
+    clearBatteryHistory()
     const { phase } = useConnectionStore.getState()
     if (phase !== 'idle' && phase !== 'error') await this.disconnect()
 
@@ -378,6 +384,11 @@ class ConnectionService {
         return
       case 'linkStats':
         setConnectionState({ linkStats: evt.stats })
+        // The battery card samples on the once-a-second link report, from the
+        // newest values whether or not they have been flushed to the store.
+        if (evt.stats.heartbeatAgeMs >= 0) {
+          recordBatterySample(batteryInput({ ...useVehicleStore.getState(), ...this.pending }))
+        }
         if (conn.phase === 'connected' && evt.stats.heartbeatAgeMs > LINK_LOST_AFTER_MS) {
           setConnectionState({ phase: 'linkLost' })
         }
@@ -466,8 +477,16 @@ class ConnectionService {
             currentA: d.currentA,
             remainingPct: d.remainingPct,
             chargeState: d.chargeState,
+            cellsV: d.cellsV,
+            consumedMah: d.consumedMah,
+            consumedWh: d.consumedWh,
+            temperatureC: d.temperatureC,
+            timeRemainingS: d.timeRemainingS,
           },
         }
+        break
+      case 'rpm':
+        p.rpm = d.rpm
         break
       case 'home':
         p.home = { latDeg: d.latDeg, lonDeg: d.lonDeg, altMslM: d.altMslM }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeServoOutputs, messageToDeltas, packVoltage } from './telemetry'
+import { cellVoltages, mergeServoOutputs, messageToDeltas, packVoltage } from './telemetry'
 import type { DecodedMessage } from './types'
 
 function servoRaw(port: number, values: number[]): DecodedMessage {
@@ -89,8 +89,55 @@ describe('BATTERY_STATUS', () => {
         currentA: -1,
         remainingPct: -1,
         chargeState: 2,
+        cellsV: null,
+        consumedMah: null,
+        consumedWh: null,
+        temperatureC: null,
+        timeRemainingS: null,
       },
     ])
+  })
+
+  it('reads what has been used, the temperature and the time left', () => {
+    const [d] = messageToDeltas(
+      status({
+        id: 0,
+        voltages: [24100, U, U, U, U, U, U, U, U, U],
+        currentBattery: 1420,
+        currentConsumed: 1316,
+        // 30.4 Wh in hectojoules.
+        energyConsumed: 1094,
+        temperature: 3450,
+        timeRemaining: 1700,
+      }),
+    )
+    expect(d).toMatchObject({
+      currentA: 14.2,
+      consumedMah: 1316,
+      consumedWh: 1094 / 36,
+      temperatureC: 34.5,
+      timeRemainingS: 1700,
+    })
+  })
+
+  it('takes ArduPilot’s markers for unmeasured as nothing', () => {
+    const [d] = messageToDeltas(
+      status({
+        id: 0,
+        voltages: [24100, U, U, U, U, U, U, U, U, U],
+        currentBattery: -1,
+        currentConsumed: -1,
+        energyConsumed: -1,
+        temperature: 0x7fff,
+        timeRemaining: 0,
+      }),
+    )
+    expect(d).toMatchObject({
+      consumedMah: null,
+      consumedWh: null,
+      temperatureC: null,
+      timeRemainingS: null,
+    })
   })
 
   it('reads a charge state the vehicle left out as undefined', () => {
@@ -113,6 +160,36 @@ describe('BATTERY_STATUS', () => {
 
   it('says nothing was measured rather than zero volts', () => {
     expect(packVoltage(Array(10).fill(U), [0, 0, 0, 0])).toBeNull()
+  })
+
+  it('reads cells from a monitor that measures them, the extension included', () => {
+    const cells = [3860, 3850, 3870, 3840, 3860, 3850, U, U, U, U]
+    expect(cellVoltages(cells, [0, 0, 0, 0])).toEqual([3.86, 3.85, 3.87, 3.84, 3.86, 3.85])
+    expect(cellVoltages(Array(10).fill(4100), [4100, 4100, 0, 0])).toHaveLength(12)
+  })
+
+  it('does not read a pack total as cells', () => {
+    // An analog monitor: the total in the first slot, or carried into the next.
+    expect(cellVoltages([24100, U, U, U, U, U, U, U, U, U], [0, 0, 0, 0])).toBeNull()
+    expect(cellVoltages([65534, 34866, U, U, U, U, U, U, U, U], [0, 0, 0, 0])).toBeNull()
+    // A 1S pack's total looks like one cell; one slot is never taken as cells.
+    expect(cellVoltages([3900, U, U, U, U, U, U, U, U, U], [0, 0, 0, 0])).toBeNull()
+  })
+})
+
+describe('RPM', () => {
+  const rpm = (rpm1: number, rpm2: number): DecodedMessage => ({
+    msgid: 226,
+    msgName: 'RPM',
+    sysid: 1,
+    compid: 1,
+    seq: 0,
+    fields: { rpm1, rpm2 },
+  })
+
+  it('reads both sensors, with ArduPilot’s -1 as no reading', () => {
+    expect(messageToDeltas(rpm(6120.4, -1))).toEqual([{ k: 'rpm', rpm: [6120.4, null] }])
+    expect(messageToDeltas(rpm(4820, 4790))).toEqual([{ k: 'rpm', rpm: [4820, 4790] }])
   })
 })
 

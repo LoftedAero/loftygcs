@@ -34,6 +34,11 @@
   --app-slide-min-w: 280px;
   /* Compact app bar: the widest a status panel grows. */
   --app-pop-w: 360px;
+  /* The battery card's current line: a data color, not a status or an action
+     one, set apart from voltage's blue by lightness as well as hue. */
+  --app-batt-amps: #8e44ad;
+  /* The battery card's graph: tall enough to read a sag at a glance. */
+  --app-batt-graph-h: 110px;
   /* Its readings' slots, each as wide as its longest value, so a changing
      value moves nothing: "Loiter QLand" (the short "Loiter to QLand"),
      "100%" or "15.9V", "No GPS", "146/s". Measured with the bar's type. */
@@ -668,6 +673,9 @@
      black. */
   --la-ok: #4ecb71;
   --la-bad: #ff6b6b;
+
+  /* The battery card's current line, lifted like the brand hues. */
+  --app-batt-amps: #c4a0f2;
 
   /* Shadows do little on a dark ground, so a border does more of the work.
      Kept, deepened, for the modal and menus, where a hard edge alone looks
@@ -8963,6 +8971,252 @@ button.compact-status__item:hover,
 .bar-pop__row dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+/* The battery reading on the desktop bar is a button opening its card; it
+   keeps the reading's look and slot. */
+.app-status__pop {
+  appearance: none;
+  border: 0;
+  border-radius: var(--la-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 var(--la-space-1);
+  cursor: pointer;
+}
+.app-status__pop:hover,
+.app-status__pop.is-open {
+  background: color-mix(in srgb, var(--app-on-dark) 12%, transparent);
+}
+
+/* The battery card: voltage in blue on the left axis, current in purple on
+   the right. Neither is a status, so neither is green or red; the vehicle's
+   low and critical voltages, which are, are dashed lines in those colors. */
+.batt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--la-space-2);
+  width: calc(var(--app-pop-w) - 2 * var(--la-space-3));
+  max-width: 100%;
+}
+.batt-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--la-space-3);
+}
+.batt-card__remaining {
+  display: flex;
+  align-items: baseline;
+  gap: var(--la-space-2);
+  font-size: var(--la-size-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.batt-card__remaining-label {
+  font-size: var(--la-size-md);
+  font-weight: 400;
+  color: var(--la-ink-2);
+}
+.batt-card__val--warn {
+  color: var(--la-warn);
+}
+.batt-card__val--bad {
+  color: var(--la-bad);
+}
+.batt-card__dim {
+  color: var(--la-ink-3);
+}
+/* The window and battery switches are working controls, so blue when chosen. */
+.batt-card__windows,
+.batt-card__packs {
+  display: flex;
+  border: 1px solid var(--la-line-strong);
+  border-radius: var(--la-radius-sm);
+  overflow: hidden;
+}
+.batt-card__window,
+.batt-card__pack {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--la-ink-2);
+  font: inherit;
+  font-size: var(--la-size-sm);
+  font-variant-numeric: tabular-nums;
+  padding: var(--la-space-1) var(--la-space-2);
+  cursor: pointer;
+}
+.batt-card__pack {
+  flex: 1;
+  font-size: var(--la-size-md);
+}
+.batt-card__window + .batt-card__window,
+.batt-card__pack + .batt-card__pack {
+  border-left: 1px solid var(--la-line-strong);
+}
+.batt-card__window:hover,
+.batt-card__pack:hover {
+  color: var(--la-ink);
+}
+.batt-card__window[aria-pressed='true'],
+.batt-card__pack[aria-pressed='true'] {
+  background: var(--la-blue);
+  color: var(--app-on-dark);
+}
+.batt-card__window:focus-visible,
+.batt-card__pack:focus-visible {
+  outline: none;
+  box-shadow: var(--la-ring);
+}
+.batt-card__legend {
+  display: flex;
+  gap: var(--la-space-4);
+  font-size: var(--la-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.batt-card__key::before {
+  content: '';
+  display: inline-block;
+  width: var(--la-space-3);
+  height: 2px;
+  margin-right: var(--la-space-1);
+  vertical-align: middle;
+  background: currentColor;
+}
+.batt-card__key--volts {
+  color: var(--la-blue);
+}
+.batt-card__key--amps {
+  color: var(--app-batt-amps);
+}
+.batt-card__power {
+  color: var(--la-ink-2);
+}
+/* Room either side for an axis's labels, "25.2 V" at the widest. */
+.batt-card__plot {
+  position: relative;
+  padding: 0 calc(var(--la-space-5) + var(--la-space-2));
+}
+.batt-card__graph {
+  display: block;
+  width: 100%;
+  height: var(--app-batt-graph-h);
+  border: 1px solid var(--la-line-strong);
+  border-top: 0;
+}
+.batt-card__grid {
+  stroke: var(--la-line);
+  vector-effect: non-scaling-stroke;
+}
+.batt-card__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.batt-card__line--volts {
+  stroke: var(--la-blue);
+}
+.batt-card__line--amps {
+  stroke: var(--app-batt-amps);
+}
+.batt-card__mark {
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.batt-card__mark--low {
+  stroke: var(--la-warn);
+}
+.batt-card__mark--crit {
+  stroke: var(--la-bad);
+}
+.batt-card__tick {
+  position: absolute;
+  font-size: var(--la-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.batt-card__tick--volts {
+  left: 0;
+  color: var(--la-blue);
+}
+.batt-card__tick--amps {
+  right: 0;
+  color: var(--app-batt-amps);
+}
+.batt-card__tick--top {
+  top: 0;
+}
+.batt-card__tick--bottom {
+  bottom: 0;
+}
+.batt-card__axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--la-space-2);
+  padding: 0 calc(var(--la-space-5) + var(--la-space-2));
+  font-size: var(--la-size-xs);
+  color: var(--la-ink-3);
+}
+.batt-card__marks {
+  display: flex;
+  gap: var(--la-space-2);
+}
+.batt-card__mark-key::before {
+  content: '';
+  display: inline-block;
+  width: var(--la-space-2);
+  margin-right: var(--la-space-1);
+  vertical-align: middle;
+  border-top: 1px dashed currentColor;
+}
+.batt-card__mark-key--low {
+  color: var(--la-warn);
+}
+.batt-card__mark-key--crit {
+  color: var(--la-bad);
+}
+.batt-card__rows,
+.batt-card__section {
+  min-width: 0;
+  padding-top: var(--la-space-2);
+  border-top: 1px solid var(--la-line);
+}
+.batt-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--la-space-2);
+}
+.batt-card__title {
+  margin: 0;
+  font-size: var(--la-size-sm);
+  font-weight: 600;
+  color: var(--la-ink-2);
+}
+.batt-card__cells {
+  display: flex;
+  gap: var(--la-space-1);
+}
+.batt-card__cell {
+  flex: 1;
+  min-width: 0;
+  padding: var(--la-space-1) 0;
+  border: 1px solid var(--la-line);
+  border-radius: var(--la-radius-sm);
+  background: var(--la-surface-2);
+  text-align: center;
+  font-size: var(--la-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.batt-card__cell--lowest {
+  border-color: var(--la-ink-3);
+}
+.batt-card__cell-n {
+  display: block;
+  font-size: var(--la-size-xs);
+  color: var(--la-ink-3);
 }
 .bar-pop__note {
   margin: 0;
