@@ -104,8 +104,9 @@ export function receiverFigure(
 }
 
 /**
- * The version a u-blox receiver reported, or null. STATUSTEXT carries 50 characters, so a line
- * naming its module loses the end of its build hash; an unclosed parenthesis is dropped.
+ * The version a u-blox receiver reported, or null. ArduPilot sends a line over 50 characters as
+ * pieces, and the status feed takes each piece as its own line, so a line naming its module can
+ * end mid-hash; an unclosed parenthesis is dropped.
  */
 export function versionText(id: GpsIdentity | undefined): string | null {
   if (!id?.sw) return null

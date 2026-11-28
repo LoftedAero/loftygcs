@@ -50,7 +50,7 @@ describe('gps figures', () => {
     expect(receiverFigure(1, 0, id, undefined, 'GPS1_TYPE').value).toBe('u-blox SAM-M10Q')
   })
 
-  it('drops the end of a version cut short by STATUSTEXT', () => {
+  it('drops the end of a version split across STATUSTEXT pieces', () => {
     const id = { driver: null, notFound: false, module: 'SAM-M10Q', hw: '000A0000', sw: '' }
     expect(versionText({ ...id, sw: 'ROM SPG 5.10 (7' })).toBe('ROM SPG 5.10')
     expect(versionText({ ...id, sw: 'ROM SPG 5.10 (7b202e)' })).toBe('ROM SPG 5.10 (7b202e)')

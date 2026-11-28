@@ -326,6 +326,9 @@ connected after boot shows the setting instead.
   is set. The card says the first rather than showing an empty fix.
 - Not reported is 65535 for a dilution, and 0 for an accuracy or a yaw (whose north is 36000).
 - 4.6 renamed `GPS_TYPE`/`GPS_TYPE2` and friends to `GPS1_`/`GPS2_`; `gps-figures.ts` reads either.
+- The u-blox line runs past STATUSTEXT's 50 characters, so ArduPilot sends it as pieces sharing
+  an id. The status feed does not join pieces, so the version can end mid-hash and is trimmed at
+  the unclosed parenthesis.
 - `gps-banner.integration.test.ts` needs a freshly booted simulator: one already running has sent
   its boot lines.
 
