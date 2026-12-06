@@ -5,6 +5,7 @@ import CardParamActions from '../../components/CardParamActions'
 import { useConnectionStore } from '../../../stores/connection-store'
 import { useParamStore } from '../../../stores/param-store'
 import { useVehicleStore } from '../../../stores/vehicle-store'
+import { modeChoices } from '../../../protocol/modes'
 
 /**
  * ArduPilot's six mode slots are selected by PWM band on one channel.
@@ -28,6 +29,8 @@ export default function FlightModesTab() {
   const entries = useParamStore((s) => s.entries)
   const ready = useParamStore((s) => s.loadState === 'ready')
   const channels = useVehicleStore((s) => s.rcChannels)
+  const vehicleType = useVehicleStore((s) => s.vehicleType)
+  const metadata = useParamStore((s) => s.metadata)
 
   // Wait for parameters too: mid-download every FLTMODE is missing, and the
   // empty-set branch below would wrongly report no mode switch.
@@ -42,6 +45,10 @@ export default function FlightModesTab() {
   const pwm = channels[modeCh - 1] ?? 0
   const activeSlot = modeSlotForPwm(pwm)
   const slots = [1, 2, 3, 4, 5, 6].filter((n) => entries.has(`FLTMODE${n}`))
+  // Each field's own published choices in the app's spelling, else the app's
+  // table for this vehicle, so a slot is never labeled from another vehicle's
+  // metadata or left a bare number offline.
+  const choices = (param: string) => modeChoices(vehicleType, metadata[param]?.values)
 
   if (slots.length === 0) {
     return (
@@ -67,7 +74,14 @@ export default function FlightModesTab() {
       {/* Settings that apply to the whole table, side by side above it. */}
       <div className="sensor-fields">
         {has('FLTMODE_CH') && <ParamField param="FLTMODE_CH" label="Mode channel" stacked />}
-        {has('INITIAL_MODE') && <ParamField param="INITIAL_MODE" label="Mode at boot" stacked />}
+        {has('INITIAL_MODE') && (
+          <ParamField
+            param="INITIAL_MODE"
+            label="Mode at boot"
+            stacked
+            choices={choices('INITIAL_MODE')}
+          />
+        )}
       </div>
       <div className="app-table">
         <div className="app-table__row modes-grid app-table__head">
@@ -89,7 +103,12 @@ export default function FlightModesTab() {
               {n === activeSlot && <span className="modes-grid__marker" aria-hidden="true" />}
               Mode {n}
             </span>
-            <ParamField param={`FLTMODE${n}`} label={`Mode ${n}`} bare />
+            <ParamField
+              param={`FLTMODE${n}`}
+              label={`Mode ${n}`}
+              bare
+              choices={choices(`FLTMODE${n}`)}
+            />
             <span className="modes-grid__range">{PWM_RANGES[n - 1]}</span>
           </div>
         ))}

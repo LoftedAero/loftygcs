@@ -15,3 +15,6 @@ package-lock.json -diff linguist-generated
 *.gltf -diff linguist-vendored
 # Windows batch files need CRLF; cmd misreads labels and jumps with LF.
 *.bat text eol=crlf
+# ArduPilot's parameter metadata, gzipped (npm run pdef:snapshot): bytes, not
+# text, so no line-ending conversion may touch them.
+*.pdefz binary linguist-generated

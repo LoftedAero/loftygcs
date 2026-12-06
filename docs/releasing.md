@@ -17,8 +17,12 @@ for every platform from one machine.
 3. If `public/icons/icon.svg` changed, run `npm run icon` to regenerate
    `build/icon.png`. A missing or stale icon does not fail the build;
    electron-builder silently substitutes Electron's default.
-4. Run `npm test && npm run lint && npm run typecheck`.
-5. Walk [screen-review.md](screen-review.md) for every screen that changed
+4. Run `npm run pdef:snapshot` to refresh the parameter metadata built into the
+   app, check what it reports about the mode tables (respell a mode it added in
+   `src/protocol/mode-names.json`), and commit any change.
+5. Run `npm test && npm run lint && npm run typecheck`, and `NET=1 npm test`
+   for the live checks against ardupilot.org.
+6. Walk [screen-review.md](screen-review.md) for every screen that changed
    since the last build, connected and disconnected.
 
 ## 2. The web app

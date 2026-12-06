@@ -1,79 +1,27 @@
-// ArduPilot custom-mode numbers per vehicle type. Firmware-defined and
-// stable; sourced from ArduPilot's mode definitions (Copter/Plane/Rover).
-// The HEARTBEAT's MAV_TYPE picks which table applies.
+// ArduPilot custom-mode numbers per vehicle type, with the app's own spelling
+// of each name. The HEARTBEAT's MAV_TYPE picks which table applies, so these
+// are right for the vehicle in front of us with or without a network.
+//
+// The tables live in mode-names.json. `npm run pdef:snapshot` checks them
+// against ArduPilot's published FLTMODE1 (Rover: MODE1) choices and adds a
+// mode ArduPilot gained under its published name, to be respelled by hand;
+// a test fails while they disagree. Sub's come from ArduSub/mode.h, since
+// no Sub parameter lists them.
+import MODE_NAMES from './mode-names.json'
 
-const COPTER: Record<number, string> = {
-  0: 'Stabilize',
-  1: 'Acro',
-  2: 'AltHold',
-  3: 'Auto',
-  4: 'Guided',
-  5: 'Loiter',
-  6: 'RTL',
-  7: 'Circle',
-  9: 'Land',
-  11: 'Drift',
-  13: 'Sport',
-  14: 'Flip',
-  15: 'AutoTune',
-  16: 'PosHold',
-  17: 'Brake',
-  18: 'Throw',
-  19: 'Avoid_ADSB',
-  20: 'Guided_NoGPS',
-  21: 'Smart_RTL',
-  22: 'FlowHold',
-  23: 'Follow',
-  24: 'ZigZag',
-  25: 'SystemID',
-  26: 'Heli_Autorotate',
-  27: 'Auto RTL',
-  28: 'Turtle',
-}
+const COPTER: Record<number, string> = MODE_NAMES.copter
+const PLANE: Record<number, string> = MODE_NAMES.plane
+const ROVER: Record<number, string> = MODE_NAMES.rover
+const SUB: Record<number, string> = MODE_NAMES.sub
 
-const PLANE: Record<number, string> = {
-  0: 'Manual',
-  1: 'Circle',
-  2: 'Stabilize',
-  3: 'Training',
-  4: 'Acro',
-  5: 'FBWA',
-  6: 'FBWB',
-  7: 'Cruise',
-  8: 'AutoTune',
-  10: 'Auto',
-  11: 'RTL',
-  12: 'Loiter',
-  13: 'Takeoff',
-  14: 'Avoid_ADSB',
-  15: 'Guided',
-  17: 'QStabilize',
-  18: 'QHover',
-  19: 'QLoiter',
-  20: 'QLand',
-  21: 'QRTL',
-  22: 'QAutotune',
-  23: 'QAcro',
-  24: 'Thermal',
-  25: 'Loiter to QLand',
-  26: 'Autoland',
-}
+/**
+ * Modes a vehicle reports but that cannot be put on a mode switch, named for
+ * the HUD and left out of a switch's choices: Plane starts in Initialising.
+ */
+const REPORTED_ONLY: Readonly<Record<string, readonly number[]>> = { plane: [16] }
 
-const ROVER: Record<number, string> = {
-  0: 'Manual',
-  1: 'Acro',
-  3: 'Steering',
-  4: 'Hold',
-  5: 'Loiter',
-  6: 'Follow',
-  7: 'Simple',
-  8: 'Dock',
-  9: 'Circle',
-  10: 'Auto',
-  11: 'RTL',
-  12: 'Smart_RTL',
-  15: 'Guided',
-}
+/** MAV_TYPE_SUBMARINE. */
+const MAV_TYPE_SUBMARINE = 12
 
 // MAV_TYPE groupings. Copter covers all multirotors + heli; plane covers
 // fixed wing + VTOL types (19-25 are quadplanes, which run ArduPlane).
@@ -95,7 +43,41 @@ export function modeTable(mavType: number): Record<number, string> {
   if (COPTER_TYPES.has(mavType)) return COPTER
   if (PLANE_TYPES.has(mavType)) return PLANE
   if (ROVER_TYPES.has(mavType)) return ROVER
+  if (mavType === MAV_TYPE_SUBMARINE) return SUB
   return {}
+}
+
+/**
+ * A mode name compared without case, spaces, hyphens or underscores, so the
+ * app's "Smart_RTL", ArduPilot's "SmartRTL" and a saved "smart rtl" match.
+ */
+export function modeKey(name: string): string {
+  return name.toLowerCase().replace(/[\s_-]+/g, '')
+}
+
+/**
+ * The choices for a mode-switch slot: the published choices for this
+ * firmware (`published`, FLTMODE1's values) spelled as the app spells them,
+ * or without those, the app's own table less the modes a switch cannot
+ * select. A mode the firmware publishes and the table lacks keeps its
+ * published name; a mode the table has and this firmware lacks is not offered.
+ */
+export function modeChoices(
+  mavType: number,
+  published?: Readonly<Record<number, string>>,
+): Record<number, string> {
+  const table = modeTable(mavType)
+  if (published && Object.keys(published).length > 1) {
+    const out: Record<number, string> = {}
+    for (const [num, name] of Object.entries(published))
+      out[Number(num)] = table[Number(num)] ?? name
+    return out
+  }
+  const skip = new Set(REPORTED_ONLY[vehicleClass(mavType)] ?? [])
+  const out: Record<number, string> = {}
+  for (const [num, name] of Object.entries(table))
+    if (!skip.has(Number(num))) out[Number(num)] = name
+  return out
 }
 
 /**
@@ -105,9 +87,9 @@ export function modeTable(mavType: number): Record<number, string> {
  * 6 and 11.
  */
 export function modeNumberByName(mavType: number, name: string): number | undefined {
-  const wanted = name.toLowerCase()
+  const wanted = modeKey(name)
   for (const [num, label] of Object.entries(modeTable(mavType))) {
-    if (label.toLowerCase() === wanted) return Number(num)
+    if (modeKey(label) === wanted) return Number(num)
   }
   return undefined
 }

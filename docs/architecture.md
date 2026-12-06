@@ -397,7 +397,9 @@ the vehicle. `AUTOPILOT_VERSION` is requested once per connection (MAV_CMD 520) 
 waits three seconds for it. The version is rounded down to the newest published release that
 is not newer. The server has two trees in different formats:
 
-- `/Parameters/ArduCopter/apm.pdef.json`: the current release.
+- `/Parameters/ArduCopter/apm.pdef.json`: the current release. Rover's is `APMrover2/`: the
+  `Rover/` path redirects there, and the redirect has no CORS header, so a browser cannot
+  follow it.
 - `/Parameters/versioned/Copter/stable-4.5.7/apm.pdef.xml`: a specific release, with a
   different vehicle spelling.
 
@@ -405,6 +407,37 @@ XML traps: vehicle parameters are prefixed `ArduCopter:` and library ones are ba
 `"0 10"` in one element; a `<values>` block under a bitmask lists mask values (0, 1, 2, 4)
 while the `Bitmask` field lists bit numbers (0, 1, 2), so the `Bitmask` field wins.
 `NET=1 npm test` checks the live paths.
+
+Another vehicle's metadata is worse than none. Copter and Plane share 5,312 parameter names,
+and 111 of them have different choices: `FLTMODE1`'s 5 is Loiter on a copter and FBWA on a
+plane, and `BATT_FS_LOW_ACT`'s 1 is Land on one and RTL on the other, so a plane's labels on a
+copter make a dropdown write the wrong action. Bitmasks differ too (`LOG_BITMASK`'s bit 10).
+
+- Metadata is tagged with the vehicle it describes (`MetadataSource`). The first heartbeat of
+  a connection drops any set for another vehicle (`keepMetadataFor`); a set for the same
+  vehicle stays until a better one arrives, and stays after a disconnect for a `.param` file.
+  A load that finishes after the connection changed is dropped (`metadataToken`).
+- Every download is saved with the Cache API, stamped with its date. A connection applies the
+  best copy at hand at once, then a fresh download in its place: the vehicle's release saved,
+  the nearest older release saved, the current release saved, then the copy built into the app
+  (`services/param-metadata-builtin.ts`). The footer and the Parameters column say which.
+- The built-in copies (`assets/pdef/<Vehicle>.pdefz`) are each vehicle's current release
+  trimmed to the fields the app reads and gzipped, about 630 kB for the four. `npm run
+pdef:snapshot` refreshes them before a release. The extension is not `.gz`, since a server
+  may add its own Content-Encoding to that. Helis use Copter's: its file has the `H_`
+  parameters. An app update that reinstalls (Android) loses the saved copies, not these.
+- `services/metadata-sync.ts` saves every vehicle's current release once a day at launch and
+  when the network comes back (`online`), which also refetches a vehicle connected on an older
+  copy. The Parameters column's Update descriptions does both on demand. A field network with
+  no internet still reads as online, so nothing is disabled for being offline.
+- Mode-switch dropdowns use the app's own table (`protocol/modes.ts`, `mode-names.json`),
+  keyed on the live MAV_TYPE: a published list for the firmware decides which modes are
+  offered, the table spells them (Plane's file writes most in capitals, "QHOVER"), and the
+  table alone serves with no metadata. `pdef:snapshot` checks the table against the published
+  choices and adds a new mode under its published name for its spelling to be checked; a test
+  fails while they disagree. Sub's modes come from `ArduSub/mode.h`, since no Sub parameter
+  lists them. Names compare without case, spaces or underscores (`modeKey`), so a joystick
+  button saved as `Smart_RTL` still finds ArduPilot's `SmartRTL`.
 
 ## Plans: mission, geofence, rally
 

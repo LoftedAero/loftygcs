@@ -12,6 +12,7 @@ import RebootPrompt, { useRebootReminder } from './ui/components/RebootPrompt'
 import { CardHeadExtra } from './ui/components/La'
 import { holdsVehicleTabs, tabFills, useUiStore, visibleTabs } from './stores/ui-store'
 import { useConnectionStore } from './stores/connection-store'
+import { startMetadataSync } from './services/metadata-sync'
 import OverviewTab from './ui/tabs/overview/OverviewTab'
 import FirmwareTab from './ui/tabs/firmware/FirmwareTab'
 import ConfigurationTab from './ui/tabs/configuration/ConfigurationTab'
@@ -92,6 +93,10 @@ export default function App() {
     announcer.start()
     return () => announcer.stop()
   }, [])
+
+  // Parameter descriptions for every vehicle type, kept current while there
+  // is a network so they are on hand at a field without one.
+  useEffect(() => startMetadataSync(), [])
 
   // Losing the link while on a vehicle-only tab drops to the first tab that
   // remains. No unsaved-changes prompt: the disconnect already cleared the

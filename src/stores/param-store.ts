@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ParamRecord } from '../protocol/types'
-import type { ParamMeta } from '../services/param-metadata'
+import type { MetadataSource, ParamMeta } from '../services/param-metadata'
 
 // The full parameter table. Edits stage locally as dirty until an explicit
 // Write sends them, since every write changes a vehicle's configuration.
@@ -29,10 +29,11 @@ interface ParamState {
   writeBusy: boolean
   metadata: Record<string, ParamMeta>
   /**
-   * Which metadata is loaded, "4.5.7" or "latest release". Shown because a
-   * version mismatch is the usual reason a parameter has no documentation.
+   * Which metadata is loaded: the vehicle it describes, the release and where
+   * the copy came from. Shown because a version mismatch is the usual reason a
+   * parameter has no documentation.
    */
-  metadataSource: string | null
+  metadataSource: MetadataSource | null
   lastWrite: { written: string[]; failed: string[] } | null
 
   beginDownload: () => void
@@ -45,7 +46,13 @@ interface ParamState {
   revertAll: () => void
   confirmWrite: (name: string, value: number) => void
   setWriteBusy: (b: boolean) => void
-  setMetadata: (m: Record<string, ParamMeta>, source?: string | null) => void
+  setMetadata: (m: Record<string, ParamMeta>, source?: MetadataSource | null) => void
+  /**
+   * Drop the metadata unless it describes this vehicle. Another vehicle's
+   * would label this one's values (FLTMODE1's 5 is FBWA on a plane and Loiter
+   * on a copter), and none is better than wrong.
+   */
+  keepMetadataFor: (vehicle: string) => void
   setLastWrite: (r: { written: string[]; failed: string[] } | null) => void
   reset: () => void
 }
@@ -175,6 +182,9 @@ export const useParamStore = create<ParamState>((set, get) => ({
 
   setWriteBusy: (writeBusy) => set({ writeBusy }),
   setMetadata: (metadata, source = null) => set({ metadata, metadataSource: source }),
+  keepMetadataFor: (vehicle) => {
+    if (get().metadataSource?.vehicle !== vehicle) set({ metadata: {}, metadataSource: null })
+  },
   setLastWrite: (lastWrite) => set({ lastWrite }),
   reset: () =>
     set({

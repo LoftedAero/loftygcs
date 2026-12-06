@@ -35,6 +35,7 @@ export default function ParamField({
   optionLabels,
   bitmaskCount,
   shortOptions,
+  choices,
 }: {
   param: string
   label: string
@@ -94,9 +95,16 @@ export default function ParamField({
    * chosen value is the hover text.
    */
   shortOptions?: boolean
+  /**
+   * The dropdown's choices where the app knows them for this vehicle whatever
+   * metadata is loaded: a mode switch's slots (`modeChoices`). Used in place of
+   * the metadata's values.
+   */
+  choices?: Readonly<Record<number, string>>
 }) {
   const entry = useParamStore((s) => s.entries.get(param))
-  const meta = useParamStore((s) => s.metadata[param])
+  const loaded = useParamStore((s) => s.metadata[param])
+  const meta = choices ? { ...loaded, values: { ...choices } } : loaded
   const edit = useParamStore((s) => s.edit)
   const card = useContext(CardScope)
   const [bitmaskOpen, setBitmaskOpen] = useState(false)
