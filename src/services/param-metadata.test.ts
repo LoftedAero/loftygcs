@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { bestVersion, owesRestart, parsePdefXml, parseVersionIndex } from './param-metadata'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  bestVersion,
+  fetchParamMetadata,
+  metadataLabel,
+  owesRestart,
+  parsePdefXml,
+  parseVersionIndex,
+  refreshSavedMetadata,
+  savedParamMetadata,
+} from './param-metadata'
 
 // The XML below is copied from the published
 // /Parameters/versioned/Copter/stable-4.5.7/apm.pdef.xml. Note that a Range
@@ -163,5 +172,102 @@ describe('owesRestart', () => {
     expect(owesRestart('SERVO1_FUNCTION', 0, 33, flagged)).toBe(true)
     // Without the vehicle's value there is nothing to judge by.
     expect(owesRestart('SERVO9_FUNCTION', undefined, 28, flagged)).toBe(true)
+  })
+})
+
+// A Cache API and a network for the fallback order: the network answers only
+// what `online` holds, and the cache keeps whatever the code puts in it.
+const BASE = 'https://autotest.ardupilot.org/Parameters'
+const COPTER_JSON = JSON.stringify({ FLTMODE: { FLTMODE1: { Values: { '5': 'Loiter' } } } })
+const PLANE_JSON = JSON.stringify({ FLTMODE: { FLTMODE1: { Values: { '5': 'FBWA' } } } })
+const INDEX = '<a href="stable-4.5.7/">stable-4.5.7/</a> <a href="stable-4.6.2/">stable-4.6.2/</a>'
+
+function world(online: Record<string, string>) {
+  const store = new Map<string, Response>()
+  const cache = {
+    put: async (url: string, res: Response) => void store.set(url, res),
+    match: async (url: string) => store.get(url)?.clone(),
+    keys: async () => [...store.keys()].map((url) => ({ url })),
+  }
+  vi.stubGlobal('caches', { open: async () => cache })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (!(url in online)) throw new TypeError('Failed to fetch')
+      return new Response(online[url])
+    }),
+  )
+  return {
+    goOffline: () => {
+      for (const k of Object.keys(online)) delete online[k]
+    },
+    store,
+  }
+}
+
+const fw = (major: number, minor: number, patch: number) => ({ major, minor, patch, type: 255 })
+
+describe('metadata without a network', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps every download and serves it later, for that vehicle only', async () => {
+    const w = world({ [`${BASE}/ArduPlane/apm.pdef.json`]: PLANE_JSON })
+    await fetchParamMetadata('Plane', null)
+    w.goOffline()
+    const plane = await savedParamMetadata('Plane', null)
+    expect(plane?.params.FLTMODE1?.values?.[5]).toBe('FBWA')
+    expect(plane?.source).toMatchObject({ vehicle: 'Plane', origin: 'saved', release: null })
+    expect(plane?.source.at).toBeGreaterThan(0)
+    // The field: a copter never met online has no saved copy, never the plane's.
+    expect(await savedParamMetadata('Copter', fw(4, 6, 2))).toBeNull()
+    await expect(fetchParamMetadata('Copter', null)).rejects.toThrow()
+  })
+
+  it('prefers the vehicle’s release, then the nearest older one, then the current release', async () => {
+    const xml = (label: string) =>
+      `<paramfile><vehicles><parameters name="ArduCopter"><param name="ArduCopter:FLTMODE1" humanName="${label}"/></parameters></vehicles></paramfile>`
+    const w = world({
+      [`${BASE}/versioned/Copter/`]: INDEX,
+      [`${BASE}/versioned/Copter/stable-4.5.7/apm.pdef.xml`]: xml('457'),
+      [`${BASE}/ArduCopter/apm.pdef.json`]: COPTER_JSON,
+    })
+    expect((await fetchParamMetadata('Copter', fw(4, 5, 7))).source.release).toBe('4.5.7')
+    await fetchParamMetadata('Copter', null)
+    w.goOffline()
+    // 4.6.2 was never saved; 4.5.7 is the nearest older.
+    const newer = await savedParamMetadata('Copter', fw(4, 6, 2))
+    expect(newer?.source.release).toBe('4.5.7')
+    expect(newer?.params.FLTMODE1?.displayName).toBe('457')
+    // Older than anything saved: the current release.
+    expect((await savedParamMetadata('Copter', fw(4, 4, 0)))?.source.release).toBeNull()
+    expect((await savedParamMetadata('Copter', null))?.params.FLTMODE1?.values?.[5]).toBe('Loiter')
+  })
+
+  it('refreshes every vehicle’s current release, and says how many came', async () => {
+    const w = world({
+      [`${BASE}/ArduCopter/apm.pdef.json`]: COPTER_JSON,
+      [`${BASE}/ArduPlane/apm.pdef.json`]: PLANE_JSON,
+    })
+    expect(await refreshSavedMetadata()).toEqual({ saved: 2, failed: 2 })
+    w.goOffline()
+    expect(await savedParamMetadata('Copter', null)).not.toBeNull()
+    expect(await savedParamMetadata('Plane', null)).not.toBeNull()
+  })
+})
+
+describe('naming the metadata in use', () => {
+  const at = Date.parse('2026-12-06T12:00:00')
+  it('says the release, and where an old copy came from', () => {
+    expect(metadataLabel({ vehicle: 'Copter', release: '4.6.2', origin: 'downloaded', at })).toBe(
+      'ArduPilot 4.6.2',
+    )
+    expect(metadataLabel({ vehicle: 'Copter', release: '4.6.2', origin: 'saved', at })).toBe(
+      'ArduPilot 4.6.2 · saved Dec 6',
+    )
+    expect(metadataLabel({ vehicle: 'Copter', release: null, origin: 'built-in', at })).toBe(
+      'ArduPilot current release · built-in, Dec 2026',
+    )
   })
 })

@@ -12,8 +12,12 @@
 //   /Parameters/<ArduCopter>/apm.pdef.json          the current release
 //   /Parameters/versioned/<Copter>/stable-4.5.7/apm.pdef.xml   a release
 //
-// Every load failure degrades to editable parameters without hints. Responses
-// are cached with the Cache API so the app works offline after one fetch.
+// Every download is kept with the Cache API. Without a network the best copy
+// at hand is used: the vehicle's own release, the nearest older release, the
+// current release, then the copy built into the app (assets/pdef). The same
+// parameter means different things on different vehicles (FLTMODE1's 5 is
+// FBWA on a plane and Loiter on a copter), so a copy is only ever used for the
+// vehicle it describes.
 
 import type { FirmwareVersion } from '../protocol/types'
 import { isServoFunction, servoFunctionAppliesLive } from '../protocol/servo-function'
@@ -48,7 +52,9 @@ export function owesRestart(
 const VEHICLE_TO_PDEF: Record<string, string> = {
   Copter: 'ArduCopter',
   Plane: 'ArduPlane',
-  Rover: 'Rover',
+  // Not "Rover": that path redirects here, and the redirect carries no CORS
+  // header, so a browser cannot follow it.
+  Rover: 'APMrover2',
   Sub: 'ArduSub',
 }
 
@@ -112,23 +118,43 @@ function normalizeEntry(raw: Record<string, unknown>): ParamMeta {
  */
 const fetchTwice = (url: string) => fetch(url).catch(() => fetch(url))
 
-async function cachedFetch(url: string): Promise<Response> {
+/** When a saved copy was downloaded, kept beside it since a cached response has no reliable date. */
+const SAVED_AT = 'x-loftgcs-saved-at'
+
+async function openCache(): Promise<Cache | null> {
   try {
-    const cache = await caches.open(CACHE_NAME)
-    const fresh = await fetchTwice(url).catch(() => null)
-    if (fresh?.ok) {
-      await cache.put(url, fresh.clone())
-      return fresh
-    }
-    const hit = await cache.match(url)
-    if (hit) return hit
-    throw new Error(`no network and no cached copy for ${url}`)
-  } catch (err) {
-    // Cache API unavailable (some contexts): plain fetch or bust.
-    const r = await fetchTwice(url)
-    if (!r.ok) throw err instanceof Error ? err : new Error(String(err))
-    return r
+    return await caches.open(CACHE_NAME)
+  } catch {
+    // Cache API unavailable (some contexts): downloads still work, unsaved.
+    return null
   }
+}
+
+/** A fresh copy from the server, saved for later, or null without one. */
+async function download(url: string): Promise<{ text: string; at: number } | null> {
+  const res = await fetchTwice(url).catch(() => null)
+  if (!res?.ok) return null
+  const text = await res.text()
+  const at = Date.now()
+  const cache = await openCache()
+  await cache?.put(url, new Response(text, { headers: { [SAVED_AT]: String(at) } })).catch(() => {})
+  return { text, at }
+}
+
+/** A copy downloaded earlier, or null. */
+async function saved(url: string): Promise<{ text: string; at: number | null } | null> {
+  const cache = await openCache()
+  const hit = await cache?.match(url).catch(() => undefined)
+  if (!hit) return null
+  const at = Number(hit.headers.get(SAVED_AT))
+  return { text: await hit.text(), at: Number.isFinite(at) && at > 0 ? at : null }
+}
+
+/** Every saved file's URL. */
+async function savedUrls(): Promise<string[]> {
+  const cache = await openCache()
+  const keys = await cache?.keys().catch(() => [])
+  return (keys ?? []).map((r) => r.url)
 }
 
 /**
@@ -172,15 +198,9 @@ async function versionedUrl(
   const dir = VEHICLE_TO_VERSIONED[vehicleName]
   if (!dir) return null
   const index = `${BASE}/versioned/${dir}/`
-  try {
-    const res = await cachedFetch(index)
-    const version = bestVersion(parseVersionIndex(await res.text()), firmware)
-    if (!version) return null
-    return { url: `${index}stable-${version}/apm.pdef.xml`, label: version }
-  } catch {
-    // No index, no version match; the caller falls back to the current one.
-    return null
-  }
+  const res = await download(index)
+  const version = res ? bestVersion(parseVersionIndex(res.text), firmware) : null
+  return version ? { url: `${index}stable-${version}/apm.pdef.xml`, label: version } : null
 }
 
 /**
@@ -240,7 +260,7 @@ export function parsePdefXml(text: string): Record<string, ParamMeta> {
 }
 
 /** Read the JSON form: { "GROUP_": { "PARAM": {...} }, "json": version }. */
-function parsePdefJson(json: Record<string, unknown>): Record<string, ParamMeta> {
+export function parsePdefJson(json: Record<string, unknown>): Record<string, ParamMeta> {
   const flat: Record<string, ParamMeta> = {}
   for (const group of Object.values(json)) {
     if (!group || typeof group !== 'object') continue
@@ -253,32 +273,127 @@ function parsePdefJson(json: Record<string, unknown>): Record<string, ParamMeta>
   return flat
 }
 
-export interface ParamMetadataResult {
-  params: Record<string, ParamMeta>
-  /** What was actually loaded, for the screen to show. */
-  source: string
+/** Where a set of metadata came from, for the screen to say. */
+export interface MetadataSource {
+  /** The vehicle it describes, as `vehicleTypeName` spells it ("Copter"). */
+  vehicle: string
+  /** The release ("4.5.7"), or null for the current release. */
+  release: string | null
+  origin: 'downloaded' | 'saved' | 'built-in'
+  /** When the copy was downloaded, or the built-in copy made; null if unknown. */
+  at: number | null
 }
 
+export interface ParamMetadataResult {
+  params: Record<string, ParamMeta>
+  source: MetadataSource
+}
+
+/** "ArduPilot 4.5.7", "ArduPilot 4.5.7 · saved Dec 6", "ArduPilot current release · built-in, Dec 2026". */
+export function metadataLabel(s: MetadataSource): string {
+  const release = `ArduPilot ${s.release ?? 'current release'}`
+  if (s.origin === 'downloaded') return release
+  const date =
+    s.at === null
+      ? ''
+      : new Date(s.at).toLocaleDateString('en-US', {
+          month: 'short',
+          ...(s.origin === 'saved' ? { day: 'numeric' } : { year: 'numeric' }),
+        })
+  if (s.origin === 'saved') return date ? `${release} · saved ${date}` : `${release} · saved`
+  return date ? `${release} · built-in, ${date}` : `${release} · built-in`
+}
+
+/**
+ * A fresh download matched to the firmware: its release, else the current
+ * release. Throws without a network; `savedParamMetadata` is the fallback.
+ */
 export async function fetchParamMetadata(
   vehicleName: string,
   firmware: FirmwareVersion | null,
 ): Promise<ParamMetadataResult> {
   const pdefVehicle = VEHICLE_TO_PDEF[vehicleName]
-  if (!pdefVehicle) return { params: {}, source: 'none' }
+  if (!pdefVehicle) throw new Error(`no published metadata for ${vehicleName}`)
 
   if (firmware && firmware.major > 0) {
     const match = await versionedUrl(vehicleName, firmware)
-    if (match) {
+    const got = match ? await download(match.url) : null
+    if (match && got) {
       try {
-        const res = await cachedFetch(match.url)
-        return { params: parsePdefXml(await res.text()), source: match.label }
+        return {
+          params: parsePdefXml(got.text),
+          source: { vehicle: vehicleName, release: match.label, origin: 'downloaded', at: got.at },
+        }
       } catch {
-        // Published but unfetchable: fall back to the current release.
+        // Unreadable: fall back to the current release.
       }
     }
   }
 
-  const res = await cachedFetch(`${BASE}/${pdefVehicle}/apm.pdef.json`)
-  const json = (await res.json()) as Record<string, unknown>
-  return { params: parsePdefJson(json), source: 'latest release' }
+  const got = await download(`${BASE}/${pdefVehicle}/apm.pdef.json`)
+  if (!got) throw new Error(`no network for ${vehicleName} metadata`)
+  return {
+    params: parsePdefJson(JSON.parse(got.text) as Record<string, unknown>),
+    source: { vehicle: vehicleName, release: null, origin: 'downloaded', at: got.at },
+  }
+}
+
+/**
+ * The best copy saved earlier for this vehicle: its release or the nearest
+ * older one, else the current release; null when nothing was ever saved.
+ */
+export async function savedParamMetadata(
+  vehicleName: string,
+  firmware: FirmwareVersion | null,
+): Promise<ParamMetadataResult | null> {
+  const pdefVehicle = VEHICLE_TO_PDEF[vehicleName]
+  if (!pdefVehicle) return null
+  const dir = VEHICLE_TO_VERSIONED[vehicleName]
+  if (firmware && firmware.major > 0 && dir) {
+    const prefix = `${BASE}/versioned/${dir}/stable-`
+    const releases = (await savedUrls())
+      .filter((u) => u.startsWith(prefix) && u.endsWith('/apm.pdef.xml'))
+      .map((u) => u.slice(prefix.length, -'/apm.pdef.xml'.length))
+    const release = bestVersion(releases, firmware)
+    const hit = release ? await saved(`${prefix}${release}/apm.pdef.xml`) : null
+    if (release && hit) {
+      try {
+        return {
+          params: parsePdefXml(hit.text),
+          source: { vehicle: vehicleName, release, origin: 'saved', at: hit.at },
+        }
+      } catch {
+        // A damaged copy: try the next.
+      }
+    }
+  }
+  const hit = await saved(`${BASE}/${pdefVehicle}/apm.pdef.json`)
+  if (!hit) return null
+  try {
+    return {
+      params: parsePdefJson(JSON.parse(hit.text) as Record<string, unknown>),
+      source: { vehicle: vehicleName, release: null, origin: 'saved', at: hit.at },
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Every vehicle the server publishes metadata for, as `vehicleTypeName` spells them. */
+export const METADATA_VEHICLES = Object.keys(VEHICLE_TO_PDEF)
+
+/**
+ * Download and save the current release for every vehicle, and each
+ * versioned index, so a vehicle first met without a network still has a
+ * recent copy. Resolves with how many vehicles were saved.
+ */
+export async function refreshSavedMetadata(): Promise<{ saved: number; failed: number }> {
+  let ok = 0
+  for (const vehicle of METADATA_VEHICLES) {
+    const got = await download(`${BASE}/${VEHICLE_TO_PDEF[vehicle]}/apm.pdef.json`)
+    const dir = VEHICLE_TO_VERSIONED[vehicle]
+    if (dir) await download(`${BASE}/versioned/${dir}/`)
+    if (got) ok++
+  }
+  return { saved: ok, failed: METADATA_VEHICLES.length - ok }
 }

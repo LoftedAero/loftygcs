@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { LaButton, LaCard, LaHint, LaInput } from '../../components/La'
 import { useParamStore } from '../../../stores/param-store'
+import { metadataLabel } from '../../../services/param-metadata'
 import ParamSidebar from './ParamSidebar'
 import { useConnectionStore } from '../../../stores/connection-store'
 import ParamRow from './ParamRow'
@@ -121,7 +122,7 @@ export default function ParamsTab() {
             {source === 'file' ? ` from ${fileName ?? 'a file'} — not a vehicle.` : '.'}
             {/* Which release the documentation is from, since parameters
                 change between releases. */}
-            {metadataSource && ` Hints from ArduPilot ${metadataSource}.`}
+            {metadataSource && ` Hints from ${metadataLabel(metadataSource)}.`}
           </p>
         </div>
 

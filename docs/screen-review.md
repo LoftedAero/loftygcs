@@ -236,6 +236,9 @@ Receiver options.
 ### Flight Modes
 
 - [ ] Connected
+- [ ] The slots name the connected vehicle's modes in the app's spelling (a
+      copter offers Loiter and PosHold, a plane FBWA and QHover), also with no
+      network and nothing saved
 
 ### Outputs
 
@@ -322,6 +325,12 @@ Cards in two columns that fit an 1100px-tall window without scrolling.
 - [ ] File import and export, and the compare dialog
 - [ ] Reset to defaults: confirms, offers Save to file first, is refused while
       armed, and reconnects after the reboot with every value at its default
+- [ ] Descriptions: names the vehicle and the copy in use (release, saved,
+      built-in), matching the footer. Update descriptions reports "Up to date
+      for every vehicle type" online and "No internet: nothing changed" without
+      one, and works with nothing connected
+- [ ] With no network, a vehicle type never connected online gets the
+      built-in copy, never the last vehicle's
 
 ## Setup: Data
 

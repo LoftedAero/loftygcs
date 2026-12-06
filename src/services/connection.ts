@@ -22,7 +22,8 @@ import { useFilesStore } from '../stores/files-store'
 import { useLogStore } from '../stores/log-store'
 import { telemetryRings } from './telemetry-ring'
 import { fieldRegistry } from './telemetry-fields'
-import { fetchParamMetadata } from './param-metadata'
+import { fetchParamMetadata, savedParamMetadata } from './param-metadata'
+import { builtinParamMetadata } from './param-metadata-builtin'
 
 /**
  * How long to hold the metadata fetch for AUTOPILOT_VERSION: one command
@@ -51,6 +52,9 @@ class ConnectionService {
   /** Held while waiting for AUTOPILOT_VERSION to pick matching metadata. */
   private metadataTimer: ReturnType<typeof setTimeout> | null = null
   private metadataVehicle = ''
+  private metadataFirmware: FirmwareVersion | null = null
+  /** Bumped by every metadata load and every new connection; a load holding an old one is stale. */
+  private metadataToken = 0
   private snapshotTimer: ReturnType<typeof setInterval> | null = null
   /** What the current link was opened with, for naming it in a message. */
   private openedWith: TransportOptions | null = null
@@ -252,6 +256,12 @@ class ConnectionService {
     this.pendingDirty = false
     useVehicleStore.getState().reset()
     useParamStore.getState().reset()
+    // A load still running belongs to the vehicle just left. Its metadata
+    // stays for a parameter file opened offline, until another vehicle comes.
+    this.metadataToken++
+    if (this.metadataTimer) clearTimeout(this.metadataTimer)
+    this.metadataTimer = null
+    this.metadataVehicle = ''
     // Otherwise the next vehicle inherits the last one's plot fields.
     fieldRegistry.clear()
     // Traffic belongs to the vehicle that heard it.
@@ -306,6 +316,7 @@ class ConnectionService {
             // It waits briefly for AUTOPILOT_VERSION to pick the matching
             // release; a vehicle that never answers gets the current one.
             this.metadataVehicle = vehicleTypeName(evt.vehicleType)
+            useParamStore.getState().keepMetadataFor(this.metadataVehicle)
             this.metadataTimer = setTimeout(() => {
               this.metadataTimer = null
               void this.loadMetadata(this.metadataVehicle, null)
@@ -547,13 +558,31 @@ class ConnectionService {
     }
   }
 
+  /**
+   * Metadata for this vehicle: the best copy at hand at once (saved, else
+   * built in), then a fresh download in its place when there is a network.
+   * A load that finishes after the vehicle changed is dropped, so one
+   * vehicle's labels never reach another's parameters.
+   */
   private async loadMetadata(vehicleName: string, firmware: FirmwareVersion | null) {
-    try {
-      const { params, source } = await fetchParamMetadata(vehicleName, firmware)
-      useParamStore.getState().setMetadata(params, source)
-    } catch {
-      // Metadata is optional; being offline is not an error.
-    }
+    const token = ++this.metadataToken
+    this.metadataFirmware = firmware
+    const current = () => token === this.metadataToken
+    const local =
+      (await savedParamMetadata(vehicleName, firmware)) ?? (await builtinParamMetadata(vehicleName))
+    if (local && current()) useParamStore.getState().setMetadata(local.params, local.source)
+    const fresh = await fetchParamMetadata(vehicleName, firmware).catch(() => null)
+    if (fresh && current()) useParamStore.getState().setMetadata(fresh.params, fresh.source)
+  }
+
+  /**
+   * Fetch the connected vehicle's metadata again, for the Update button and
+   * for a network that came back. Resolves true if a fresh copy is now in use.
+   */
+  async reloadMetadata(): Promise<boolean> {
+    if (!this.metadataVehicle || useConnectionStore.getState().phase === 'idle') return false
+    await this.loadMetadata(this.metadataVehicle, this.metadataFirmware)
+    return useParamStore.getState().metadataSource?.origin === 'downloaded'
   }
 
   /** Fire-and-forget message send (position targets and the like). */

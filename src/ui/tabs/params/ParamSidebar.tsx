@@ -5,6 +5,8 @@ import { useConnectionStore } from '../../../stores/connection-store'
 import { useVehicleStore } from '../../../stores/vehicle-store'
 import { eraseParameters, rebootAutopilot } from '../../../services/flight'
 import VehicleParamActions from '../../components/VehicleParamActions'
+import { metadataLabel } from '../../../services/param-metadata'
+import { updateMetadata, type MetadataUpdate } from '../../../services/metadata-sync'
 import ParamCompareModal from './ParamCompareModal'
 import {
   compareParams,
@@ -32,6 +34,11 @@ export default function ParamSidebar() {
       <section className="app-col__group">
         <h3 className="app-col__head">Defaults</h3>
         <ResetDefaultsButton />
+      </section>
+
+      <section className="app-col__group">
+        <h3 className="app-col__head">Descriptions</h3>
+        <UpdateDescriptions />
       </section>
     </div>
   )
@@ -311,6 +318,49 @@ function ImportButton() {
           </LaHint>
         )}
       </LaModal>
+    </>
+  )
+}
+
+/** What an update did, in a few words. */
+export function updateResult(r: MetadataUpdate): string {
+  if (r.saved === 0 && !r.connected) return 'No internet: nothing changed'
+  if (r.failed > 0) return `Updated ${r.saved} of ${r.saved + r.failed} vehicle types`
+  return 'Up to date for every vehicle type'
+}
+
+/**
+ * Which descriptions the parameters are shown with, and a button to fetch
+ * the newest for every vehicle type before going somewhere without a network.
+ * Never disabled for being offline: a field network with no internet still
+ * reads as online, so the button tries and says what happened.
+ */
+function UpdateDescriptions() {
+  const source = useParamStore((s) => s.metadataSource)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+  // A result describes the copy it was about; a newer one, such as the fresh
+  // copy that arrives when the network comes back, makes it stale.
+  const [resultFor, setResultFor] = useState(source)
+  if (resultFor !== source) {
+    setResultFor(source)
+    if (!busy) setResult(null)
+  }
+  const run = async () => {
+    setBusy(true)
+    setResult(null)
+    setResult(updateResult(await updateMetadata()))
+    setBusy(false)
+  }
+  return (
+    <>
+      <p className="app-col__note">
+        {source ? `${source.vehicle}: ${metadataLabel(source)}` : 'None loaded'}
+      </p>
+      <LaButton variant="secondary" size="block" disabled={busy} onClick={() => void run()}>
+        {busy ? 'Updating…' : 'Update descriptions'}
+      </LaButton>
+      {result && <p className="app-col__note">{result}</p>}
     </>
   )
 }
